@@ -46,3 +46,11 @@ export async function webCheckout(_plan: 'monthly' | 'yearly', _currency: string
 export async function verifyWebPayment(_paymentId: string): Promise<{ ok: boolean; status: string }> {
   return { ok: false, status: 'unknown' };
 }
+
+// Stripe Checkout is web-only (store rules forbid steering to external payment inside the apps).
+export const STRIPE_PORTAL_URL = '';
+export const supportsStripe = false;
+export async function stripeCheckout(_plan: 'monthly' | 'yearly', _currency: string): Promise<void> { throw new Error('WEB_ONLY'); }
+export type StripeSubscription = { status: string; currency: string; cancelAtPeriodEnd: boolean; periodEnd: string | null; nextAmount: number | null; nextDate: string | null; interval: string | null };
+export async function stripeStatus(): Promise<StripeSubscription | null> { return null; }
+export async function trialAvailable(): Promise<boolean> { return true; }

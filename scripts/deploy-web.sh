@@ -27,7 +27,10 @@ for f in manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png ico
 done
 cat > "$OUT/vercel.json" <<'JSON'
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/api/stripe-webhook", "destination": "https://kpevjemvmsdqqpyaizns.supabase.co/functions/v1/stripe-webhook" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
   "headers": [
     { "source": "/_expo/static/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/(.*)", "headers": [

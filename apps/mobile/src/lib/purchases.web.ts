@@ -25,3 +25,31 @@ export async function verifyWebPayment(paymentId: string): Promise<{ ok: boolean
   const { data } = await supabase.functions.invoke('payment-init', { body: { action: 'verify', paymentId } });
   return { ok: !!data?.ok, status: data?.status ?? 'unknown' };
 }
+
+// ---- Stripe Checkout (card, PayPal, Apple Pay) — main web payment ----
+export const STRIPE_PORTAL_URL = 'https://billing.stripe.com/p/login/5kQ14m0tP6PG0F1bq704800';
+export const supportsStripe = true;
+
+export async function stripeCheckout(plan: 'monthly' | 'yearly', currency: string): Promise<void> {
+  if (!supabase) throw new Error('NO_BACKEND');
+  const { data, error } = await supabase.functions.invoke('stripe-checkout', { body: { plan, currency } });
+  if (error || !data?.url) throw new Error('PAYMENT_INIT_FAILED');
+  window.location.assign(data.url);
+}
+
+export type StripeSubscription = { status: string; currency: string; cancelAtPeriodEnd: boolean; periodEnd: string | null; nextAmount: number | null; nextDate: string | null; interval: string | null };
+export async function stripeStatus(): Promise<StripeSubscription | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.functions.invoke('stripe-checkout', { body: { action: 'status' } });
+  if (error) return null;
+  return (data?.subscription as StripeSubscription | null) ?? null;
+}
+
+/** The 7-day trial is offered once per account. */
+export async function trialAvailable(): Promise<boolean> {
+  if (!supabase) return true;
+  const { data: s } = await supabase.auth.getSession();
+  if (!s.session) return true;
+  const { data } = await supabase.from('profiles').select('trial_used').eq('id', s.session.user.id).maybeSingle();
+  return !data?.trial_used;
+}

@@ -6,7 +6,7 @@ import { PRICING } from '@chart-boursafrikia/core';
 import { Button, Card, Pill, Row, Screen, Txt } from '../components/ui';
 import { useT } from '../i18n';
 import { api } from '../lib/api';
-import { buy, getPackages, restore, supportsInAppPurchases, verifyWebPayment, webCheckout, type PurchasesPackage } from '../lib/purchases';
+import { buy, getPackages, restore, stripeCheckout, supportsInAppPurchases, supportsStripe, trialAvailable, verifyWebPayment, webCheckout, type PurchasesPackage } from '../lib/purchases';
 import { DEMO_MODE } from '../lib/supabase';
 import { useSettings } from '../settings';
 import { space, useTheme } from '../theme';
@@ -19,7 +19,24 @@ export default function Premium() {
   const [currency, setCurrency] = useState<keyof typeof PRICING>('XOF');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const { paymentId } = useLocalSearchParams<{ paymentId?: string }>();
+  const { paymentId, paiement } = useLocalSearchParams<{ paymentId?: string; paiement?: string }>();
+  const trial = useQuery({ queryKey: ['trial-available'], queryFn: trialAvailable, enabled: supportsStripe });
+  const trialOk = trial.data !== false;
+  // Back from Stripe Checkout (?paiement=ok): Premium is granted by the Stripe webhook, usually within seconds.
+  useEffect(() => {
+    if (paiement !== 'ok') return;
+    let stop = false; let tries = 0;
+    setMsg(lang === 'fr' ? 'Activation de votre accès Premium…' : 'Activating your Premium access…');
+    const check = async () => {
+      const plan = await api.plan().catch(() => 'free' as const);
+      if (stop) return;
+      if (plan === 'premium') { setPlan('premium'); setMsg(lang === 'fr' ? 'C’est fait : votre accès Premium est actif. Merci !' : 'Done: Premium is active. Thank you!'); return; }
+      if (++tries < 15) setTimeout(check, 3000);
+      else setMsg(lang === 'fr' ? 'Paiement reçu, activation en cours. Votre accès Premium s’affichera dans quelques minutes ; contactez hello@otheon-tech.com si besoin.' : 'Payment received, activation in progress.');
+    };
+    check();
+    return () => { stop = true; };
+  }, [paiement]);
   // Back from the web payment page: check the payment server-side (the webhook may not have arrived yet).
   useEffect(() => {
     if (!paymentId) return;
@@ -47,7 +64,7 @@ export default function Premium() {
     setBusy(true); setMsg(null);
     try {
       if (DEMO_MODE) { setMsg(lang === 'fr' ? 'Abonnements désactivés en mode démo.' : 'Subscriptions disabled in demo mode.'); return; }
-      if (Platform.OS === 'web') { await webCheckout(period, currency); return; }
+      if (Platform.OS === 'web') { await stripeCheckout(period, currency); return; }
       if (!storePkg) { setMsg(lang === 'fr' ? 'Offre indisponible pour le moment.' : 'Offer unavailable right now.'); return; }
       if (await buy(storePkg)) { setPlan(await api.plan()); router.back(); }
     } catch (e) {
@@ -56,6 +73,19 @@ export default function Premium() {
         : (lang === 'fr' ? 'Achat annulé ou échoué.' : 'Purchase cancelled or failed.'));
     } finally { setBusy(false); }
   }
+
+  async function mobileMoney() {
+    setBusy(true); setMsg(null);
+    try { await webCheckout(period, currency); }
+    catch { setMsg(lang === 'fr' ? 'Le paiement Mobile Money est momentanément indisponible. Réessayez plus tard ou payez par carte / PayPal.' : 'Mobile Money is temporarily unavailable. Please pay by card or PayPal.'); }
+    finally { setBusy(false); }
+  }
+  const mmCurrency = currency === 'XOF' || currency === 'XAF' || currency === 'NGN';
+  const badge = (b: string) => (
+    <View key={b} style={{ borderWidth: 1, borderColor: th.border, backgroundColor: th.cardAlt, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
+      <Txt size="xs" weight="700">{b}</Txt>
+    </View>
+  );
 
   return (
     <Screen edges={['bottom']}>
@@ -77,12 +107,22 @@ export default function Premium() {
       ) : null}
       <Card style={{ alignItems: 'center' }}>
         <Txt size="xl" weight="800">{storePrice ?? label(period === 'yearly' ? p.yearly : p.monthly)}</Txt>
-        <Txt size="sm" muted>{period === 'yearly' ? (lang === 'fr' ? 'par an' : 'per year') : (lang === 'fr' ? 'par mois' : 'per month')} · {t.premium.trial}</Txt>
+        <Txt size="sm" muted>{period === 'yearly' ? (lang === 'fr' ? 'par an' : 'per year') : (lang === 'fr' ? 'par mois' : 'per month')}{Platform.OS !== 'web' || trialOk ? ` · ${t.premium.trial}` : ''}</Txt>
       </Card>
-      <Button label={Platform.OS === 'web' ? t.premium.web : t.premium.cta} loading={busy} onPress={subscribe} />
+      {Platform.OS === 'web' ? (
+        <>
+          <Button label={trialOk ? (lang === 'fr' ? 'Essayer 7 jours puis s’abonner' : 'Try 7 days, then subscribe') : (lang === 'fr' ? 'S’abonner' : 'Subscribe')} loading={busy} onPress={subscribe} />
+          <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>{['VISA', 'Mastercard', 'PayPal', 'Apple Pay'].map(badge)}</Row>
+          <Txt size="xs" muted style={{ textAlign: 'center' }}>🔒 {lang === 'fr' ? 'Paiement sécurisé – carte bancaire ou PayPal' : 'Secure payment – card or PayPal'}</Txt>
+          <Txt size="xs" muted style={{ textAlign: 'center', marginTop: space.sm }}>{lang === 'fr' ? '— ou —' : '— or —'}</Txt>
+          {mmCurrency
+            ? <Button label={lang === 'fr' ? 'Payer par Mobile Money (Orange Money, Wave, MTN…)' : 'Pay with Mobile Money'} variant="secondary" disabled={busy} onPress={mobileMoney} />
+            : <Txt size="xs" muted style={{ textAlign: 'center' }}>{lang === 'fr' ? 'Mobile Money disponible en FCFA (XOF, XAF) et en naira (NGN).' : 'Mobile Money is available in FCFA (XOF, XAF) and naira (NGN).'}</Txt>}
+        </>
+      ) : <Button label={t.premium.cta} loading={busy} onPress={subscribe} />}
       {supportsInAppPurchases ? <Button label={t.premium.restore} variant="ghost" onPress={async () => { if (await restore()) { setPlan('premium'); router.back(); } }} /> : null}
       {msg ? <Txt size="sm" color={th.warn} style={{ textAlign: 'center' }}>{msg}</Txt> : null}
-      <Txt size="xs" muted style={{ marginTop: space.md }}>{Platform.OS === 'web' ? (lang === 'fr' ? 'Paiement sécurisé par Mobile Money ou carte bancaire. L’accès Premium est activé dès la confirmation du paiement, pour la durée choisie.' : 'Secure payment by Mobile Money or card. Premium is activated as soon as payment is confirmed, for the chosen period.') : t.premium.legal}</Txt>
+      <Txt size="xs" muted style={{ marginTop: space.md }}>{Platform.OS === 'web' ? (lang === 'fr' ? 'Carte bancaire / PayPal : abonnement renouvelé automatiquement à la fin de chaque période, résiliable à tout moment depuis « Gérer mon abonnement et mes factures » (menu Plus). Mobile Money : accès Premium pour la durée payée, sans renouvellement automatique.' : 'Card / PayPal: auto-renewing subscription, cancel anytime from “Manage my subscription and invoices” (More menu). Mobile Money: Premium for the period paid, no auto-renewal.') : t.premium.legal}</Txt>
       <Row style={{ justifyContent: 'center' }}>
         <Txt size="xs" color={th.info} onPress={() => router.push('/legal/terms')}>{t.more.terms}</Txt>
         <Txt size="xs" muted>·</Txt>

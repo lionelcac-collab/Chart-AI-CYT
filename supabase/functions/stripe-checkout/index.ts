@@ -1,0 +1,79 @@
+// POST /stripe-checkout — Stripe Checkout (card, PayPal, Apple Pay).
+//   {plan: 'monthly'|'yearly'|'mensuel'|'annuel', currency|devise: 'EUR'|'USD'|'XOF'|'XAF'|'NGN'} → {url}
+//   {action: 'status'} → current Stripe subscription of the caller (next charge date and amount) for the account screen.
+import { admin, currentUser, handler, json } from '../_shared/runtime.ts';
+import { STRIPE_CURRENCIES, STRIPE_PRICES, major, periodEnd, stripe, stripeEnabled } from '../_shared/stripe.ts';
+
+const SITE = 'https://chart-boursafrikia.com';
+const BRANDING = {
+  display_name: 'Chart-BoursafrikIA by OTHEON',
+  background_color: '#161B1E', // site background (dark theme)
+  button_color: '#6EECF2',     // site accent
+  border_style: 'rounded',
+  icon: { type: 'url', url: `${SITE}/icon-512.png` },
+};
+
+Deno.serve(handler(async (req) => {
+  const user = await currentUser(req);
+  if (!user) return json({ error: 'auth requise' }, 401);
+  if (!stripeEnabled()) return json({ error: 'PAYMENT_INIT_FAILED', detail: 'Stripe non configuré' }, 503);
+  const body = await req.json().catch(() => ({}));
+  const db = admin();
+  const st = stripe();
+
+  if (body.action === 'status') {
+    const { data: row } = await db.from('subscriptions').select('provider_ref').eq('user_id', user.id).eq('provider', 'stripe')
+      .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+    if (!row) return json({ subscription: null });
+    const sub = await st.subscriptions.retrieve(row.provider_ref);
+    let nextAmount: number | null = null; let nextDate: string | null = null;
+    if (!['canceled', 'incomplete_expired'].includes(sub.status) && !sub.cancel_at_period_end) {
+      try {
+        const inv = await st.invoices.createPreview({ subscription: sub.id });
+        nextAmount = major(inv.amount_due, inv.currency);
+        nextDate = inv.next_payment_attempt ? new Date(inv.next_payment_attempt * 1000).toISOString() : periodEnd(sub)?.toISOString() ?? null;
+      } catch { nextDate = periodEnd(sub)?.toISOString() ?? null; }
+    }
+    return json({ subscription: { status: sub.status, currency: sub.currency.toUpperCase(), cancelAtPeriodEnd: sub.cancel_at_period_end,
+      periodEnd: periodEnd(sub)?.toISOString() ?? null, nextAmount, nextDate,
+      interval: sub.items.data[0]?.price?.recurring?.interval ?? null } });
+  }
+
+  const plan = ({ mensuel: 'monthly', annuel: 'yearly' } as Record<string, string>)[body.plan] ?? body.plan;
+  const currency = String(body.currency ?? body.devise ?? 'EUR').toUpperCase();
+  const price = STRIPE_PRICES[plan as keyof typeof STRIPE_PRICES];
+  if (!price || !(STRIPE_CURRENCIES as readonly string[]).includes(currency)) return json({ error: 'offre invalide' }, 400);
+  const { data: prof } = await db.from('profiles').select('trial_used').eq('id', user.id).maybeSingle();
+
+  // deno-lint-ignore no-explicit-any
+  const params: Record<string, any> = {
+    mode: 'subscription',
+    line_items: [{ price, quantity: 1 }],
+    currency: currency.toLowerCase(),
+    subscription_data: { metadata: { user_id: user.id }, ...(prof?.trial_used ? {} : { trial_period_days: 7 }) },
+    automatic_tax: { enabled: true },
+    tax_id_collection: { enabled: true },
+    allow_promotion_codes: true,
+    customer_email: user.email ?? undefined,
+    client_reference_id: user.id,
+    metadata: { user_id: user.id },
+    branding_settings: BRANDING,
+    success_url: `${SITE}/premium?paiement=ok`,
+    cancel_url: `${SITE}/premium`,
+  };
+  // Optional features the account may not have switched on (Stripe Tax, branding): retried without them, and logged.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const s = await st.checkout.sessions.create(params);
+      return json({ url: s.url, id: s.id, trial: !prof?.trial_used });
+    } catch (e) {
+      const err = e as { param?: string; message?: string };
+      const p = String(err.param ?? '') + ' ' + String(err.message ?? '');
+      if (/automatic_tax|tax/i.test(p) && params.automatic_tax) { console.warn('stripe: automatic_tax refusé, nouvel essai sans', err.message); delete params.automatic_tax; continue; }
+      if (/branding_settings/i.test(p) && params.branding_settings) { console.warn('stripe: branding refusé, nouvel essai sans', err.message); delete params.branding_settings; continue; }
+      console.error('stripe checkout', err.message);
+      return json({ error: 'PAYMENT_INIT_FAILED', detail: err.message }, 502);
+    }
+  }
+  return json({ error: 'PAYMENT_INIT_FAILED' }, 502);
+}));
