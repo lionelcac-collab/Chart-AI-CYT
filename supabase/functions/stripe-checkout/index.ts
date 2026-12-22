@@ -62,15 +62,16 @@ Deno.serve(handler(async (req) => {
     cancel_url: `${SITE}/premium`,
   };
   // Optional features the account may not have switched on (Stripe Tax, branding): retried without them, and logged.
+  const dropped: string[] = [];
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const s = await st.checkout.sessions.create(params);
-      return json({ url: s.url, id: s.id, trial: !prof?.trial_used });
+      return json({ url: s.url, id: s.id, trial: !prof?.trial_used, dropped });
     } catch (e) {
       const err = e as { param?: string; message?: string };
       const p = String(err.param ?? '') + ' ' + String(err.message ?? '');
-      if (/automatic_tax|tax/i.test(p) && params.automatic_tax) { console.warn('stripe: automatic_tax refusé, nouvel essai sans', err.message); delete params.automatic_tax; continue; }
-      if (/branding_settings/i.test(p) && params.branding_settings) { console.warn('stripe: branding refusé, nouvel essai sans', err.message); delete params.branding_settings; continue; }
+      if (/automatic_tax|tax/i.test(p) && params.automatic_tax) { console.warn('stripe: automatic_tax refusé, nouvel essai sans', err.message); dropped.push(`automatic_tax: ${err.message}`); delete params.automatic_tax; continue; }
+      if (/branding_settings/i.test(p) && params.branding_settings) { console.warn('stripe: branding refusé, nouvel essai sans', err.message); dropped.push(`branding_settings: ${err.message}`); delete params.branding_settings; continue; }
       console.error('stripe checkout', err.message);
       return json({ error: 'PAYMENT_INIT_FAILED', detail: err.message }, 502);
     }
