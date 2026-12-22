@@ -6,7 +6,7 @@ import { PRICING } from '@chart-boursafrikia/core';
 import { Button, Card, Pill, Row, Screen, Txt } from '../components/ui';
 import { useT } from '../i18n';
 import { api } from '../lib/api';
-import { buy, getPackages, restore, stripeCheckout, supportsInAppPurchases, supportsStripe, trialAvailable, verifyWebPayment, webCheckout, type PurchasesPackage } from '../lib/purchases';
+import { buy, getPackages, mobileMoneyAvailable, restore, stripeCheckout, supportsInAppPurchases, supportsStripe, trialAvailable, verifyWebPayment, webCheckout, type PurchasesPackage } from '../lib/purchases';
 import { DEMO_MODE } from '../lib/supabase';
 import { useSettings } from '../settings';
 import { space, useTheme } from '../theme';
@@ -22,6 +22,7 @@ export default function Premium() {
   const { paymentId, paiement } = useLocalSearchParams<{ paymentId?: string; paiement?: string }>();
   const trial = useQuery({ queryKey: ['trial-available'], queryFn: trialAvailable, enabled: supportsStripe });
   const trialOk = trial.data !== false;
+  const mm = useQuery({ queryKey: ['mobile-money'], queryFn: mobileMoneyAvailable, enabled: supportsStripe, staleTime: 10 * 60_000 });
   // Back from Stripe Checkout (?paiement=ok): Premium is granted by the Stripe webhook, usually within seconds.
   useEffect(() => {
     if (paiement !== 'ok') return;
@@ -114,15 +115,15 @@ export default function Premium() {
           <Button label={trialOk ? (lang === 'fr' ? 'Essayer 7 jours puis s’abonner' : 'Try 7 days, then subscribe') : (lang === 'fr' ? 'S’abonner' : 'Subscribe')} loading={busy} onPress={subscribe} />
           <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>{['VISA', 'Mastercard', 'PayPal', 'Apple Pay'].map(badge)}</Row>
           <Txt size="xs" muted style={{ textAlign: 'center' }}>🔒 {lang === 'fr' ? 'Paiement sécurisé – carte bancaire ou PayPal' : 'Secure payment – card or PayPal'}</Txt>
-          <Txt size="xs" muted style={{ textAlign: 'center', marginTop: space.sm }}>{lang === 'fr' ? '— ou —' : '— or —'}</Txt>
-          {mmCurrency
+          {mm.data ? <Txt size="xs" muted style={{ textAlign: 'center', marginTop: space.sm }}>{lang === 'fr' ? '— ou —' : '— or —'}</Txt> : null}
+          {!mm.data ? null : mmCurrency
             ? <Button label={lang === 'fr' ? 'Payer par Mobile Money (Orange Money, Wave, MTN…)' : 'Pay with Mobile Money'} variant="secondary" disabled={busy} onPress={mobileMoney} />
             : <Txt size="xs" muted style={{ textAlign: 'center' }}>{lang === 'fr' ? 'Mobile Money disponible en FCFA (XOF, XAF) et en naira (NGN).' : 'Mobile Money is available in FCFA (XOF, XAF) and naira (NGN).'}</Txt>}
         </>
       ) : <Button label={t.premium.cta} loading={busy} onPress={subscribe} />}
       {supportsInAppPurchases ? <Button label={t.premium.restore} variant="ghost" onPress={async () => { if (await restore()) { setPlan('premium'); router.back(); } }} /> : null}
       {msg ? <Txt size="sm" color={th.warn} style={{ textAlign: 'center' }}>{msg}</Txt> : null}
-      <Txt size="xs" muted style={{ marginTop: space.md }}>{Platform.OS === 'web' ? (lang === 'fr' ? 'Carte bancaire / PayPal : abonnement renouvelé automatiquement à la fin de chaque période, résiliable à tout moment depuis « Gérer mon abonnement et mes factures » (menu Plus). Mobile Money : accès Premium pour la durée payée, sans renouvellement automatique.' : 'Card / PayPal: auto-renewing subscription, cancel anytime from “Manage my subscription and invoices” (More menu). Mobile Money: Premium for the period paid, no auto-renewal.') : t.premium.legal}</Txt>
+      <Txt size="xs" muted style={{ marginTop: space.md }}>{Platform.OS === 'web' ? (lang === 'fr' ? 'Carte bancaire / PayPal : abonnement renouvelé automatiquement à la fin de chaque période, résiliable à tout moment depuis « Gérer mon abonnement et mes factures » (menu Plus). ' + (mm.data ? 'Mobile Money : accès Premium pour la durée payée, sans renouvellement automatique.' : '') : 'Card / PayPal: auto-renewing subscription, cancel anytime from “Manage my subscription and invoices” (More menu).' + (mm.data ? ' Mobile Money: Premium for the period paid, no auto-renewal.' : '')) : t.premium.legal}</Txt>
       <Row style={{ justifyContent: 'center' }}>
         <Txt size="xs" color={th.info} onPress={() => router.push('/legal/terms')}>{t.more.terms}</Txt>
         <Txt size="xs" muted>·</Txt>

@@ -54,3 +54,4 @@ export async function stripeCheckout(_plan: 'monthly' | 'yearly', _currency: str
 export type StripeSubscription = { status: string; currency: string; cancelAtPeriodEnd: boolean; periodEnd: string | null; nextAmount: number | null; nextDate: string | null; interval: string | null };
 export async function stripeStatus(): Promise<StripeSubscription | null> { return null; }
 export async function trialAvailable(): Promise<boolean> { return true; }
+export async function mobileMoneyAvailable(): Promise<boolean> { return false; }

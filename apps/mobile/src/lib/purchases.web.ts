@@ -53,3 +53,10 @@ export async function trialAvailable(): Promise<boolean> {
   const { data } = await supabase.from('profiles').select('trial_used').eq('id', s.session.user.id).maybeSingle();
   return !data?.trial_used;
 }
+
+/** Real Mobile Money available? (false while only a sandbox key is configured) */
+export async function mobileMoneyAvailable(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data } = await supabase.functions.invoke('payment-init', { body: { action: 'config' } });
+  return !!data?.mobileMoney;
+}

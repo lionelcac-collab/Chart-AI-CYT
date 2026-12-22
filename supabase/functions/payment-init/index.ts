@@ -6,9 +6,14 @@ import { PRICING } from '../_shared/core/index.ts';
 import { monerooEnabled, monerooInit, monerooSettle } from '../_shared/moneroo.ts';
 
 Deno.serve(handler(async (req) => {
+  const body = await req.json().catch(() => ({}));
+  // Public: is real Mobile Money available? (Moneroo live key, or CinetPay configured.) Sandbox keys stay hidden from customers.
+  if (body.action === 'config') {
+    const mk = Deno.env.get('MONEROO_SECRET_KEY') ?? '';
+    return json({ mobileMoney: mk ? !mk.includes('sandbox') && !mk.includes('test') : Boolean(Deno.env.get('CINETPAY_API_KEY')) });
+  }
   const user = await currentUser(req);
   if (!user) return json({ error: 'auth requise' }, 401);
-  const body = await req.json().catch(() => ({}));
   if (body.action === 'verify') {
     if (!body.paymentId) return json({ error: 'paymentId requis' }, 400);
     return json(await monerooSettle(String(body.paymentId), user.id));
