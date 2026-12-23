@@ -39,6 +39,18 @@ Deno.serve(handler(async (req) => {
       interval: sub.items.data[0]?.price?.recurring?.interval ?? null } });
   }
 
+  // Customer portal: direct session for the signed-in user (no e-mail login link), with the app's own portal configuration.
+  if (body.action === 'portal') {
+    const { data: row } = await db.from('subscriptions').select('provider_ref').eq('user_id', user.id).eq('provider', 'stripe')
+      .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+    if (!row) return json({ error: 'NO_SUBSCRIPTION' }, 404);
+    const sub = await st.subscriptions.retrieve(row.provider_ref);
+    const customer = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
+    const configuration = await portalConfiguration(st);
+    const session = await st.billingPortal.sessions.create({ customer, return_url: 'https://chart-boursafrikia.com/more', configuration });
+    return json({ url: session.url });
+  }
+
   const plan = ({ mensuel: 'monthly', annuel: 'yearly' } as Record<string, string>)[body.plan] ?? body.plan;
   const currency = String(body.currency ?? body.devise ?? 'EUR').toUpperCase();
   const price = STRIPE_PRICES[plan as keyof typeof STRIPE_PRICES];
@@ -78,3 +90,27 @@ Deno.serve(handler(async (req) => {
   }
   return json({ error: 'PAYMENT_INIT_FAILED' }, 502);
 }));
+
+// Portal configuration dedicated to this app (the Stripe account also serves another product).
+async function portalConfiguration(st: ReturnType<typeof stripe>): Promise<string | undefined> {
+  try {
+    const list = await st.billingPortal.configurations.list({ active: true, limit: 100 });
+    const mine = list.data.find((c) => c.metadata?.app === 'chart-boursafrikia');
+    if (mine) return mine.id;
+    const c = await st.billingPortal.configurations.create({
+      metadata: { app: 'chart-boursafrikia' },
+      business_profile: {
+        headline: 'Chart-BoursafrikIA by OTHEON — gérez votre abonnement Premium et vos factures',
+        privacy_policy_url: 'https://chart-boursafrikia.com/legal/privacy',
+        terms_of_service_url: 'https://chart-boursafrikia.com/legal/terms',
+      },
+      features: {
+        invoice_history: { enabled: true },
+        payment_method_update: { enabled: true },
+        customer_update: { enabled: true, allowed_updates: ['email', 'address', 'tax_id'] },
+        subscription_cancel: { enabled: true, mode: 'at_period_end' },
+      },
+    });
+    return c.id;
+  } catch (e) { console.warn('stripe: portal configuration', (e as Error).message); return undefined; }
+}

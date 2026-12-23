@@ -55,3 +55,4 @@ export type StripeSubscription = { status: string; currency: string; cancelAtPer
 export async function stripeStatus(): Promise<StripeSubscription | null> { return null; }
 export async function trialAvailable(): Promise<boolean> { return true; }
 export async function mobileMoneyAvailable(): Promise<boolean> { return false; }
+export async function stripePortal(): Promise<void> { throw new Error('WEB_ONLY'); }

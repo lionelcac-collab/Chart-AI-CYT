@@ -8,7 +8,7 @@ import { Card, Pill, Row, Screen, Txt } from '../../components/ui';
 import { useT } from '../../i18n';
 import { SNAPSHOT } from '../../lib/snapshot';
 import { DEMO_MODE, supabase, currentUser } from '../../lib/supabase';
-import { STRIPE_PORTAL_URL, stripeStatus, supportsStripe } from '../../lib/purchases';
+import { stripePortal, stripeStatus, supportsStripe } from '../../lib/purchases';
 import { useSettings } from '../../settings';
 import { space, useTheme } from '../../theme';
 
@@ -36,9 +36,12 @@ export default function More() {
   const stripeSub = useQuery({ queryKey: ['stripe-sub', user.data?.id], queryFn: stripeStatus, enabled: supportsStripe && !!user.data, staleTime: 5 * 60_000 });
   const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
   const fmtAmount = (v: number, c: string) => `${new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: c === 'XOF' || c === 'XAF' ? 0 : 2 }).format(v)} ${c === 'XOF' || c === 'XAF' ? 'FCFA' : c}`;
-  const openPortal = () => {
-    const url = `${STRIPE_PORTAL_URL}?prefilled_email=${encodeURIComponent(user.data?.email ?? '')}`;
-    if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
+  const [portalBusy, setPortalBusy] = useState(false);
+  const openPortal = async () => {
+    setPortalBusy(true);
+    try { await stripePortal(); }
+    catch { Alert.alert(lang === 'fr' ? 'Portail indisponible' : 'Portal unavailable', lang === 'fr' ? 'Réessayez dans un instant ou écrivez à hello@otheon-tech.com.' : 'Please retry or contact hello@otheon-tech.com.'); }
+    finally { setPortalBusy(false); }
   };
   const [newPw, setNewPw] = useState('');
   const [pwMsg, setPwMsg] = useState<string | null>(null);
@@ -84,7 +87,7 @@ export default function More() {
                     ? `${stripeSub.data.status === 'trialing' ? 'Essai gratuit en cours. ' : ''}Prochain prélèvement : ${stripeSub.data.nextAmount != null ? fmtAmount(stripeSub.data.nextAmount, stripeSub.data.currency) + ' le ' : 'le '}${fmtDate(stripeSub.data.nextDate)}.`
                     : `${stripeSub.data.status === 'trialing' ? 'Free trial in progress. ' : ''}Next charge: ${stripeSub.data.nextAmount != null ? fmtAmount(stripeSub.data.nextAmount, stripeSub.data.currency) + ' on ' : ''}${fmtDate(stripeSub.data.nextDate)}.`)}</Txt>
               ) : null}
-              {supportsStripe ? <Item label={lang === 'fr' ? '💳 Gérer mon abonnement et mes factures' : '💳 Manage my subscription and invoices'} onPress={openPortal} /> : null}
+              {stripeSub.data ? <Item label={lang === 'fr' ? '💳 Gérer mon abonnement et mes factures' : '💳 Manage my subscription and invoices'} badge={portalBusy ? '…' : undefined} onPress={openPortal} /> : null}
               <TextInput value={newPw} onChangeText={setNewPw} secureTextEntry autoComplete="new-password" placeholder={lang === 'fr' ? 'Nouveau mot de passe (10 caractères min.)' : 'New password (min. 10 characters)'} placeholderTextColor={th.textMuted}
                 accessibilityLabel={lang === 'fr' ? 'Nouveau mot de passe' : 'New password'}
                 style={{ backgroundColor: th.cardAlt, color: th.text, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: th.border }} />

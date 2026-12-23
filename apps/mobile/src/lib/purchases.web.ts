@@ -60,3 +60,11 @@ export async function mobileMoneyAvailable(): Promise<boolean> {
   const { data } = await supabase.functions.invoke('payment-init', { body: { action: 'config' } });
   return !!data?.mobileMoney;
 }
+
+/** Opens the Stripe customer portal directly for the signed-in subscriber (no e-mail login step). */
+export async function stripePortal(): Promise<void> {
+  if (!supabase) throw new Error('NO_BACKEND');
+  const { data, error } = await supabase.functions.invoke('stripe-checkout', { body: { action: 'portal' } });
+  if (error || !data?.url) throw new Error('PORTAL_FAILED');
+  window.location.assign(data.url);
+}
