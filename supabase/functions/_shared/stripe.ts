@@ -120,3 +120,24 @@ export async function applySubscription(sub: Stripe.Subscription, userIdHint?: s
   if (status !== 'expired' && until) await mirrorToRevenueCat(userId, until);
   return { ok: true, userId, status };
 }
+
+/** Card, PayPal, Apple Pay, Google Pay, Link on the account's default payment method configuration; Stripe Tax status. */
+export async function paymentMethodsStatus(st: Stripe, enable: boolean) {
+  const WANTED = ['card', 'paypal', 'apple_pay', 'google_pay', 'link'] as const;
+  const list = await st.paymentMethodConfigurations.list({ limit: 20 });
+  const cfg = list.data.find((c) => c.is_default && !c.parent) ?? list.data.find((c) => c.is_default) ?? list.data[0];
+  const read = (c: Stripe.PaymentMethodConfiguration) => Object.fromEntries(WANTED.map((k) => {
+    const m = (c as unknown as Record<string, { available?: boolean; display_preference?: { value?: string; preference?: string } } | undefined>)[k];
+    return [k, m ? { disponible: m.available, actif: m.display_preference?.value } : 'non proposé'];
+  }));
+  const out: Record<string, unknown> = { configuration: cfg?.id ?? null, avant: cfg ? read(cfg) : null };
+  if (enable && cfg) {
+    const upd: Record<string, unknown> = {};
+    for (const k of WANTED) upd[k] = { display_preference: { preference: 'on' } };
+    try { out.apres = read(await st.paymentMethodConfigurations.update(cfg.id, upd as never)); }
+    catch (e) { out.erreur = (e as Error).message; }
+  }
+  try { const t = await st.tax.settings.retrieve(); out.stripeTax = { statut: t.status, origine: t.head_office?.address?.country ?? null, manque: t.status_details?.pending?.missing_fields ?? [] }; }
+  catch (e) { out.stripeTax = (e as Error).message; }
+  return out;
+}
