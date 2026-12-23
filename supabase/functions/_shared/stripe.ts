@@ -9,6 +9,79 @@ export const STRIPE_PRICES = {
   yearly: 'price_1UpYgDAds79vHSJbnYZQtQVd',
 } as const;
 export const STRIPE_CURRENCIES = ['EUR', 'USD', 'XOF', 'XAF', 'NGN'] as const;
+
+// Prices are found by lookup key in whichever Stripe account the secret key belongs to, so switching
+// accounts needs no code change (see ensureStripeCatalog). Falls back to the original account's price ids.
+export const LOOKUP_KEYS = { monthly: 'cbia_premium_monthly', yearly: 'cbia_premium_yearly' } as const;
+let priceCache: { at: number; ids: Record<string, string> } | null = null;
+export async function resolvePrice(st: Stripe, plan: 'monthly' | 'yearly'): Promise<string> {
+  if (!priceCache || Date.now() - priceCache.at > 10 * 60_000) {
+    const ids: Record<string, string> = {};
+    try {
+      const list = await st.prices.list({ lookup_keys: Object.values(LOOKUP_KEYS), active: true, limit: 10 });
+      for (const p of list.data) for (const [k, v] of Object.entries(LOOKUP_KEYS)) if (p.lookup_key === v) ids[k] = p.id;
+    } catch (e) { console.warn('stripe: lookup prices', (e as Error).message); }
+    priceCache = { at: Date.now(), ids };
+  }
+  return priceCache.ids[plan] ?? STRIPE_PRICES[plan];
+}
+
+/** Catalogue of the spec (amounts in minor units; XOF/XAF have none). */
+const CATALOG = {
+  monthly: { interval: 'month' as const, eur: 499, usd: 499, xof: 2500, xaf: 2500, ngn: 450000 },
+  yearly: { interval: 'year' as const, eur: 4999, usd: 4999, xof: 25000, xaf: 25000, ngn: 4500000 },
+};
+export const WEBHOOK_URL = 'https://chart-boursafrikia.com/api/stripe-webhook';
+export const WEBHOOK_EVENTS = ['checkout.session.completed', 'customer.subscription.updated', 'customer.subscription.deleted'];
+
+/** Idempotent set-up of a Stripe account: product, 2 multi-currency prices (lookup keys), webhook. Returns the webhook secret only when it creates the endpoint. */
+export async function ensureStripeCatalog(st: Stripe, opts: { createWebhook: boolean; inspect?: boolean }) {
+  const report: Record<string, unknown> = {};
+  const acct = await st.accounts.retrieve();
+  report.account = { id: acct.id, name: acct.settings?.dashboard?.display_name ?? acct.business_profile?.name ?? null, livemode: !(Deno.env.get('STRIPE_SECRET_KEY') ?? '').includes('_test_') };
+  const existing = await st.prices.list({ lookup_keys: Object.values(LOOKUP_KEYS), limit: 10, expand: ['data.currency_options'] });
+  if (opts.inspect) {
+    const hooks = await st.webhookEndpoints.list({ limit: 100 });
+    return { ...report, prices: existing.data.map((p) => p.lookup_key), webhook: hooks.data.find((w) => w.url === WEBHOOK_URL)?.id ?? null };
+  }
+  let productId = existing.data[0] ? (typeof existing.data[0].product === 'string' ? existing.data[0].product : existing.data[0].product.id) : null;
+  if (!productId) {
+    const found = await st.products.search({ query: "metadata['app']:'chart-boursafrikia'" }).catch(() => ({ data: [] as Stripe.Product[] }));
+    productId = found.data[0]?.id ?? (await st.products.create({
+      name: 'Chart-BoursafrikIA Premium',
+      description: 'Analyse IA complète des bourses africaines : cours, consensus, prévisions, alertes et rapports.',
+      images: ['https://chart-boursafrikia.com/icon-512.png'],
+      metadata: { app: 'chart-boursafrikia' },
+    })).id;
+  }
+  report.product = productId;
+  const prices: Record<string, string> = {};
+  for (const plan of ['monthly', 'yearly'] as const) {
+    const have = existing.data.find((p) => p.lookup_key === LOOKUP_KEYS[plan]);
+    if (have) { prices[plan] = `${have.id} (existant)`; continue; }
+    const c = CATALOG[plan];
+    const p = await st.prices.create({
+      product: productId, currency: 'eur', unit_amount: c.eur, recurring: { interval: c.interval },
+      lookup_key: LOOKUP_KEYS[plan], tax_behavior: 'inclusive', nickname: plan === 'monthly' ? 'Mensuel' : 'Annuel',
+      currency_options: {
+        usd: { unit_amount: c.usd, tax_behavior: 'inclusive' }, xof: { unit_amount: c.xof, tax_behavior: 'inclusive' },
+        xaf: { unit_amount: c.xaf, tax_behavior: 'inclusive' }, ngn: { unit_amount: c.ngn, tax_behavior: 'inclusive' },
+      },
+    });
+    prices[plan] = `${p.id} (créé)`;
+  }
+  report.prices = prices;
+  priceCache = null;
+  const hooks = await st.webhookEndpoints.list({ limit: 100 });
+  const hook = hooks.data.find((w) => w.url === WEBHOOK_URL);
+  if (hook) report.webhook = { id: hook.id, status: hook.status, existant: true };
+  else if (opts.createWebhook) {
+    const w = await st.webhookEndpoints.create({ url: WEBHOOK_URL, enabled_events: WEBHOOK_EVENTS as never, description: 'Chart-BoursafrikIA — Premium' });
+    report.webhook = { id: w.id, créé: true };
+    report.webhookSecret = w.secret;
+  } else report.webhook = null;
+  return report;
+}
 const ZERO_DECIMAL = new Set(['xof', 'xaf', 'jpy', 'krw']);
 
 export const stripeEnabled = () => Boolean(Deno.env.get('STRIPE_SECRET_KEY'));

@@ -2,7 +2,7 @@
 //   {plan: 'monthly'|'yearly'|'mensuel'|'annuel', currency|devise: 'EUR'|'USD'|'XOF'|'XAF'|'NGN'} → {url}
 //   {action: 'status'} → current Stripe subscription of the caller (next charge date and amount) for the account screen.
 import { admin, currentUser, handler, json } from '../_shared/runtime.ts';
-import { STRIPE_CURRENCIES, STRIPE_PRICES, major, periodEnd, stripe, stripeEnabled } from '../_shared/stripe.ts';
+import { STRIPE_CURRENCIES, major, resolvePrice, periodEnd, stripe, stripeEnabled } from '../_shared/stripe.ts';
 
 const SITE = 'https://chart-boursafrikia.com';
 const BRANDING = {
@@ -53,7 +53,7 @@ Deno.serve(handler(async (req) => {
 
   const plan = ({ mensuel: 'monthly', annuel: 'yearly' } as Record<string, string>)[body.plan] ?? body.plan;
   const currency = String(body.currency ?? body.devise ?? 'EUR').toUpperCase();
-  const price = STRIPE_PRICES[plan as keyof typeof STRIPE_PRICES];
+  const price = plan === 'monthly' || plan === 'yearly' ? await resolvePrice(st, plan) : null;
   if (!price || !(STRIPE_CURRENCIES as readonly string[]).includes(currency)) return json({ error: 'offre invalide' }, 400);
   const { data: prof } = await db.from('profiles').select('trial_used').eq('id', user.id).maybeSingle();
 
