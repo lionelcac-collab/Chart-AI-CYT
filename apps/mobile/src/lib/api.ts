@@ -389,7 +389,10 @@ export const api = {
     if (!supabase) return;
     const { data: wl } = await supabase.from('watchlists').select('id').order('position').limit(1).single();
     if (!wl) throw new ApiError('NO_WATCHLIST');
-    if (on) await supabase.from('watchlist_items').upsert({ watchlist_id: wl.id, asset_id: assetId });
+    if (on) {
+      const { error } = await supabase.from('watchlist_items').upsert({ watchlist_id: wl.id, asset_id: assetId });
+      if (error) throw new ApiError(/WATCHLIST_LIMIT/.test(error.message) ? 'WATCHLIST_LIMIT' : 'SAVE_FAILED', error.message);
+    }
     else await supabase.from('watchlist_items').delete().eq('watchlist_id', wl.id).eq('asset_id', assetId);
   },
 

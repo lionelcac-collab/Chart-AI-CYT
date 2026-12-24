@@ -1,3 +1,5 @@
+import { ENTITLEMENTS } from '@chart-boursafrikia/core';
+import { UpgradePrompt } from '../../components/UpgradePrompt';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +13,7 @@ import { supabase, currentUser } from '../../lib/supabase';
 import { useSettings } from '../../settings';
 import { radius, space, useTheme } from '../../theme';
 
-type Msg = { role: 'user' | 'assistant'; content: string; auth?: boolean };
+type Msg = { role: 'user' | 'assistant'; content: string; auth?: boolean; upgrade?: string };
 
 
 export default function Assistant() {
@@ -51,7 +53,9 @@ export default function Assistant() {
       const reply = await api.chat(next, lang);
       setMsgs([...next, { role: 'assistant', content: reply }]);
     } catch (e) {
-      setMsgs([...next, { role: 'assistant', content: `⚠ ${errText(e)}`, auth: (e as ApiError).code === 'AUTH_REQUIRED' }]);
+      const code = (e as ApiError).code;
+      setMsgs([...next, { role: 'assistant', content: `⚠ ${errText(e)}`, auth: code === 'AUTH_REQUIRED',
+        upgrade: code === 'QUOTA_EXCEEDED' ? (lang === 'fr' ? `Offre gratuite : ${ENTITLEMENTS.free.chatMessagesPerDay} messages par jour. Premium : ${ENTITLEMENTS.premium.chatMessagesPerDay} messages par jour.` : 'Free plan daily limit reached.') : undefined }]);
     } finally {
       setBusy(false);
       setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
@@ -59,7 +63,11 @@ export default function Assistant() {
   }
 
   async function analyzeChart() {
-    if (plan !== 'premium') { router.push('/premium'); return; }
+    if (plan !== 'premium') {
+      setMsgs((m) => [...m, { role: 'assistant', content: lang === 'fr' ? 'L’analyse de graphique par image est réservée à Premium.' : 'Chart image analysis is a Premium feature.',
+        upgrade: lang === 'fr' ? 'Envoyez une capture de graphique : l’IA lit la tendance, les figures, les supports et résistances, et propose des scénarios.' : 'Send a chart screenshot: the AI reads trend, patterns, levels and scenarios.' }]);
+      return;
+    }
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.7 });
     if (res.canceled || !res.assets[0]?.base64) return;
     const img = res.assets[0];
@@ -114,6 +122,7 @@ export default function Assistant() {
           {msgs.map((m, i) => (
             <View key={i} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: m.role === 'user' ? th.accent : th.card, borderRadius: radius.lg, padding: space.md, borderWidth: m.role === 'user' ? 0 : 1, borderColor: th.border }}>
               {m.role === 'user' ? <Txt size="sm" color={th.accentText}>{m.content}</Txt> : <Rich text={m.content} color={th.text} />}
+              {m.upgrade ? <View style={{ marginTop: space.sm }}><UpgradePrompt compact reason={m.upgrade} /></View> : null}
               {m.auth ? <View style={{ marginTop: space.sm }}><Button label={lang === 'fr' ? 'Se connecter / créer un compte' : 'Sign in / create an account'} onPress={() => router.push('/auth')} /></View> : null}
             </View>
           ))}

@@ -1,3 +1,5 @@
+import { UpgradePrompt } from '../../components/UpgradePrompt';
+import { ENTITLEMENTS } from '@chart-boursafrikia/core';
 import { marketLabel } from '@chart-boursafrikia/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
@@ -56,7 +58,9 @@ export default function AssetScreen() {
   const wl = useQuery({ queryKey: ['watchlist'], queryFn: api.watchlist });
   const watched = wl.data?.includes(assetId) ?? false;
   const myAlerts = useQuery({ queryKey: ['alerts'], queryFn: api.alerts });
-  const toggle = useMutation({ mutationFn: () => api.toggleWatch(assetId, !watched), onSuccess: () => qc.invalidateQueries({ queryKey: ['watchlist'] }) });
+  const [watchLimit, setWatchLimit] = useState(false);
+  const toggle = useMutation({ mutationFn: () => api.toggleWatch(assetId, !watched), onSuccess: () => { setWatchLimit(false); qc.invalidateQueries({ queryKey: ['watchlist'] }); },
+    onError: (e: Error & { code?: string }) => { if (e.code === 'WATCHLIST_LIMIT') setWatchLimit(true); } });
 
   const s = q.data;
   const bars = useMemo(() => (s ? s.bars.slice(-range) : []), [s, range]);
@@ -119,7 +123,13 @@ export default function AssetScreen() {
           <Txt size="lg" weight="700" color={changeColor(th, quote?.change_pct)}>{fmtPct(quote?.change_pct, lang)}</Txt>
         </Row>
         <ProvenanceBadge status={status} source={quote?.source ?? '—'} />
+        {plan !== 'premium' ? (
+          <Pressable accessibilityRole="link" onPress={() => router.push('/premium')}>
+            <Txt size="xs" color={th.accent}>✦ {lang === 'fr' ? 'Cours en séance (différé) avec Premium' : 'Intraday (delayed) prices with Premium'} ›</Txt>
+          </Pressable>
+        ) : null}
       </View>
+      {watchLimit ? <UpgradePrompt reason={lang === 'fr' ? `Votre liste de suivi est pleine : ${ENTITLEMENTS.free.watchlistItems} titres maximum sur l’offre gratuite. Premium : jusqu’à ${ENTITLEMENTS.premium.watchlistItems} titres et ${ENTITLEMENTS.premium.watchlists} listes.` : 'Watchlist full on the free plan.'} /> : null}
 
       <Row style={{ flexWrap: 'wrap' }} gap={space.sm}>
         {(['analysis', 'forecast', 'company', 'news'] as const).map((k) => <Pill key={k} label={t.asset.tabs[k]} active={tab === k} onPress={() => setTab(k)} />)}

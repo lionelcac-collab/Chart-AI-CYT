@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Image, Pressable, TextInput, View } from 'react-native';
 import { ENTITLEMENTS, marketLabel } from '@chart-boursafrikia/core';
 import { GlobalAlertCard } from '../../components/Alerts';
+import { UpgradePrompt } from '../../components/UpgradePrompt';
 import { ImportReview } from '../../components/ImportReview';
 import { ContributionBar, PERIOD_LABEL, PortfolioAsk, PortfolioPanel, PositionEditor, usePortfolio } from '../../components/Portfolio';
 import { Button, Card, Loading, Pill, Row, Screen, Txt } from '../../components/ui';
@@ -262,6 +263,7 @@ export default function Watchlist() {
           onDone={(m) => { setFound(null); setMsg(m); }} onCancel={() => setFound(null)} />
       ) : null}
 
+      {plan !== 'premium' && (ids.data?.length ?? 0) >= max - 2 ? <UpgradePrompt reason={fr ? `${ids.data?.length ?? 0} / ${max} titres suivis sur l’offre gratuite. Premium : jusqu’à ${ENTITLEMENTS.premium.watchlistItems} titres et ${ENTITLEMENTS.premium.watchlists} listes.` : `${ids.data?.length ?? 0} / ${max} stocks on the free plan.`} /> : null}
       {ids.data?.length ? <GlobalAlertCard count={ids.data.length} /> : null}
       <PortfolioPanel count={ids.data?.length ?? 0} pf={pf} />
       {ids.data?.length ? <PortfolioAsk hasQuantities={Object.values(pos.data ?? {}).some((p) => p.quantity != null)} /> : null}

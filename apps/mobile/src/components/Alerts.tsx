@@ -1,3 +1,4 @@
+import { UpgradePrompt } from './UpgradePrompt';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -86,6 +87,7 @@ export function AlertForm({ assets, onDone }: { assets: { id: string; ticker: st
       ) : <Txt size="xs" muted>{fr ? 'Prévenu quand une assemblée générale ou un paiement de dividende est prévu dans les 7 jours.' : 'Notified when an AGM or dividend payment is due within 7 days.'}</Txt>}
       <Button label={fr ? `🔔 Créer l’alerte${assets.length > 1 ? ` (${assets.length} titres)` : ''}` : `🔔 Create alert${assets.length > 1 ? ` (${assets.length})` : ''}`} loading={busy} onPress={create} />
       {msg ? <Txt size="xs" color={msg.startsWith('✓') ? th.up : th.warn}>{msg}</Txt> : null}
+        {msg && /Premium/.test(msg) ? <UpgradePrompt compact reason={fr ? `Offre gratuite : ${ENTITLEMENTS.free.alerts} alertes maximum. Premium : alertes illimitées.` : 'Free plan: 3 alerts. Premium: unlimited.'} /> : null}
     </View>
   );
 }
@@ -115,6 +117,7 @@ export function AlertList({ alerts }: { alerts: AlertRow[] }) {
         </View>
       ))}
       {err ? <Txt size="xs" color={th.warn}>{err}</Txt> : null}
+      {err && /Premium/.test(err) ? <UpgradePrompt compact reason={fr ? `Offre gratuite : ${ENTITLEMENTS.free.alerts} alertes actives maximum. Premium : alertes illimitées.` : 'Free plan: 3 alerts. Premium: unlimited.'} /> : null}
     </View>
   );
 }
@@ -187,6 +190,7 @@ export function GlobalAlertCard({ count }: { count: number }) {
         </>
       )}
       {msg ? <Txt size="xs" color={msg.startsWith('✓') ? th.up : th.warn}>{msg}</Txt> : null}
+        {msg && /Premium/.test(msg) ? <UpgradePrompt compact reason={fr ? `Offre gratuite : ${ENTITLEMENTS.free.alerts} alertes maximum. Premium : alertes illimitées.` : 'Free plan: 3 alerts. Premium: unlimited.'} /> : null}
     </Card>
   );
 }

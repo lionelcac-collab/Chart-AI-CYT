@@ -1,3 +1,4 @@
+import { UpgradePrompt } from './UpgradePrompt';
 import { useMutation } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { View } from 'react-native';
@@ -34,7 +35,7 @@ export function AssetSectionsAnalysis({ assetId }: { assetId: string }) {
           {plan === 'free' ? <Txt size="xs" muted>{fmt(t.asset.analysesLeft, { n: ENTITLEMENTS.free.aiAnalysesPerDay })}</Txt> : null}
           <Button label={t.asset.analyze} icon="✦" loading={m.isPending} onPress={() => m.mutate()} />
           {errorText ? <Txt size="sm" color={th.warn}>{errorText}</Txt> : null}
-          {err?.code === 'QUOTA_EXCEEDED' ? <Button label={t.premium.cta} variant="secondary" onPress={() => router.push('/premium')} /> : null}
+          {err?.code === 'QUOTA_EXCEEDED' ? <UpgradePrompt compact reason={lang === 'fr' ? `Vos ${ENTITLEMENTS.free.aiAnalysesPerDay} analyses IA gratuites du jour sont utilisées. Premium : analyses illimitées.` : 'Daily free AI analyses used. Premium: unlimited.'} /> : null}
         </View>
       ) : (
         <View style={{ gap: space.md }}>

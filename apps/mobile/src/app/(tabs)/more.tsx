@@ -8,6 +8,7 @@ import { Card, Pill, Row, Screen, Txt } from '../../components/ui';
 import { useT } from '../../i18n';
 import { SNAPSHOT } from '../../lib/snapshot';
 import { DEMO_MODE, supabase, currentUser } from '../../lib/supabase';
+import { usePremiumBadge } from '../../components/UpgradePrompt';
 import { stripePortal, stripeStatus, supportsStripe } from '../../lib/purchases';
 import { useSettings } from '../../settings';
 import { space, useTheme } from '../../theme';
@@ -26,6 +27,7 @@ export default function More() {
   const th = useTheme();
   const { t, lang } = useT();
   const s = useSettings();
+  const premiumBadge = usePremiumBadge();
   const qc = useQueryClient();
   const user = useQuery({ queryKey: ['user'], queryFn: currentUser, staleTime: Infinity });
   const isAdmin = useQuery({
@@ -138,7 +140,7 @@ export default function More() {
       </Card>
       <Card>
         <Item label={lang === 'fr' ? '🛒 Mon panier (achats / ventes)' : '🛒 My basket'} onPress={() => router.push('/panier')} />
-        <Item label={t.more.forecasts} onPress={() => router.push('/previsions')} />
+        <Item label={t.more.forecasts} badge={premiumBadge} onPress={() => router.push('/previsions')} />
         <Item label={t.more.portfolio} onPress={() => router.push('/portefeuille-virtuel')} />
         <Item label={t.more.calendar} onPress={() => router.push('/calendrier')} />
         <Item label={t.more.ipo} onPress={() => router.push('/operations')} />

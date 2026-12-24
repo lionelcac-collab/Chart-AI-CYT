@@ -1,3 +1,4 @@
+import { UpgradePrompt } from '../../components/UpgradePrompt';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -54,7 +55,7 @@ export default function Screener() {
       <Card title={t.screener.advanced} collapsible defaultOpen={false}>
         {plan === 'premium'
           ? <Pill label={lang === 'fr' ? 'Échangé aujourd’hui uniquement' : 'Traded today only'} active={minValue} onPress={() => setMinValue((v) => !v)} />
-          : <Pressable onPress={() => router.push('/premium')}><Txt size="sm" color={th.info}>🔒 PER, rendement, momentum, liquidité, score du modèle → Premium</Txt></Pressable>}
+          : <UpgradePrompt compact reason={lang === 'fr' ? 'Filtres avancés réservés à Premium : PER, rendement, momentum, liquidité, score du modèle, titres échangés du jour.' : 'Advanced filters are Premium: P/E, yield, momentum, liquidity, model score.'} />}
       </Card>
       {q.isLoading ? <Loading /> : q.error ? <ErrorBox message={t.common.error} onRetry={() => q.refetch()} /> : (
         <Card>
