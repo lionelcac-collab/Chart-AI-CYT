@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { TextInput } from 'react-native';
 import { Button, Card, Pill, Row, Screen, Txt } from '../components/ui';
@@ -12,10 +12,13 @@ export default function Auth() {
   const th = useTheme();
   const { lang } = useT();
   const fr = lang === 'fr';
+  // Coming from the Premium page: e-mail code first (it also creates the account), then back to the chosen offer.
+  const { next, plan, currency } = useLocalSearchParams<{ next?: string; plan?: string; currency?: string }>();
+  const toPremium = next === 'premium';
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
-  const [mode, setMode] = useState<'password' | 'code'>('password');
+  const [mode, setMode] = useState<'password' | 'code'>(toPremium ? 'code' : 'password');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -30,6 +33,7 @@ export default function Auth() {
   }
   // First sign-in (or profile never filled in): go through the investor profile questionnaire.
   async function afterSignIn() {
+    if (toPremium) { router.replace({ pathname: '/premium', params: { connecte: '1', plan: plan ?? 'yearly', currency: currency ?? 'XOF' } }); return; }
     const p = await api.investorProfile().catch(() => null);
     // Direct visit to /auth (link, bookmark, new tab): nothing to go back to → home.
     if (p) { if (router.canGoBack()) router.back(); else router.replace('/'); } else router.replace({ pathname: '/profil', params: { first: '1' } });
@@ -53,6 +57,7 @@ export default function Auth() {
   return (
     <Screen edges={['bottom']}>
       <Txt size="xl" weight="800">{fr ? 'Connexion' : 'Sign in'}</Txt>
+      {toPremium ? <Txt size="sm" muted>{fr ? 'Dernière étape avant le paiement. Pas encore de compte ? Recevez un code par e-mail : votre compte est créé automatiquement.' : 'Last step before payment. No account yet? Get a code by email: your account is created automatically.'}</Txt> : null}
       {supabase ? (
         <Row>
           <Pill label={fr ? 'Mot de passe' : 'Password'} active={mode === 'password'} onPress={() => setMode('password')} />

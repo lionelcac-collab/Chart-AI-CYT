@@ -1,15 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Image, Platform, View } from 'react-native';
 import { PRICING } from '@chart-boursafrikia/core';
 import { Button, Card, Pill, Row, Screen, Txt } from '../components/ui';
 import { useT } from '../i18n';
 import { api } from '../lib/api';
 import { buy, getPackages, mobileMoneyAvailable, restore, stripeCheckout, supportsInAppPurchases, supportsStripe, trialAvailable, verifyWebPayment, webCheckout, type PurchasesPackage } from '../lib/purchases';
-import { DEMO_MODE } from '../lib/supabase';
+import { DEMO_MODE, supabase } from '../lib/supabase';
 import { useSettings } from '../settings';
 import { space, useTheme } from '../theme';
+
+const PAYMENT_LOGOS = [
+  { name: 'Visa', src: require('../../assets/payments/visa.png') },
+  { name: 'Mastercard', src: require('../../assets/payments/mastercard.png') },
+  { name: 'Carte Bancaire CB', src: require('../../assets/payments/cb.png') },
+  { name: 'PayPal', src: require('../../assets/payments/paypal.png') },
+  { name: 'Apple Pay', src: require('../../assets/payments/apple-pay.png') },
+];
 
 export default function Premium() {
   const th = useTheme();
@@ -19,10 +27,17 @@ export default function Premium() {
   const [currency, setCurrency] = useState<keyof typeof PRICING>('XOF');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const { paymentId, paiement } = useLocalSearchParams<{ paymentId?: string; paiement?: string }>();
+  const { paymentId, paiement, plan: planParam, currency: currencyParam, connecte } = useLocalSearchParams<{ paymentId?: string; paiement?: string; plan?: string; currency?: string; connecte?: string }>();
   const trial = useQuery({ queryKey: ['trial-available'], queryFn: trialAvailable, enabled: supportsStripe });
   const trialOk = trial.data !== false;
   const mm = useQuery({ queryKey: ['mobile-money'], queryFn: mobileMoneyAvailable, enabled: supportsStripe, staleTime: 10 * 60_000 });
+  // Back from the sign-in screen: the offer picked before signing in is restored.
+  useEffect(() => {
+    if (connecte !== '1') return;
+    if (planParam === 'monthly' || planParam === 'yearly') setPeriod(planParam);
+    if (currencyParam && Object.prototype.hasOwnProperty.call(PRICING, currencyParam)) setCurrency(currencyParam as keyof typeof PRICING);
+    setMsg(lang === 'fr' ? 'Vous êtes connecté. Appuyez sur le bouton pour ouvrir la page de paiement sécurisée.' : 'You are signed in. Press the button to open the secure payment page.');
+  }, [connecte, planParam, currencyParam]);
   // Back from Stripe Checkout (?paiement=ok): Premium is granted by the Stripe webhook, usually within seconds.
   useEffect(() => {
     if (paiement !== 'ok') return;
@@ -65,7 +80,12 @@ export default function Premium() {
     setBusy(true); setMsg(null);
     try {
       if (DEMO_MODE) { setMsg(lang === 'fr' ? 'Abonnements désactivés en mode démo.' : 'Subscriptions disabled in demo mode.'); return; }
-      if (Platform.OS === 'web') { await stripeCheckout(period, currency); return; }
+      if (Platform.OS === 'web') {
+        // Premium is attached to an account: a signed-out visitor signs in (or creates an account) first, then comes back here.
+        const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+        if (!data.session) { router.push({ pathname: '/auth', params: { next: 'premium', plan: period, currency } }); return; }
+        await stripeCheckout(period, currency); return;
+      }
       if (!storePkg) { setMsg(lang === 'fr' ? 'Offre indisponible pour le moment.' : 'Offer unavailable right now.'); return; }
       if (await buy(storePkg)) { setPlan(await api.plan()); router.back(); }
     } catch (e) {
@@ -82,12 +102,6 @@ export default function Premium() {
     finally { setBusy(false); }
   }
   const mmCurrency = currency === 'XOF' || currency === 'XAF' || currency === 'NGN';
-  const badge = (b: string) => (
-    <View key={b} style={{ borderWidth: 1, borderColor: th.border, backgroundColor: th.cardAlt, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-      <Txt size="xs" weight="700">{b}</Txt>
-    </View>
-  );
-
   return (
     <Screen edges={['bottom']}>
       <View style={{ alignItems: 'center', gap: 4 }}>
@@ -113,7 +127,9 @@ export default function Premium() {
       {Platform.OS === 'web' ? (
         <>
           <Button label={trialOk ? (lang === 'fr' ? 'Essayer 7 jours puis s’abonner' : 'Try 7 days, then subscribe') : (lang === 'fr' ? 'S’abonner' : 'Subscribe')} loading={busy} onPress={subscribe} />
-          <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>{['VISA', 'Mastercard', 'PayPal', 'Apple Pay'].map(badge)}</Row>
+          <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
+            {PAYMENT_LOGOS.map((l) => <Image key={l.name} source={l.src} accessibilityLabel={l.name} style={{ width: 57, height: 36 }} resizeMode="contain" />)}
+          </Row>
           <Txt size="xs" muted style={{ textAlign: 'center' }}>🔒 {lang === 'fr' ? 'Paiement sécurisé – carte bancaire ou PayPal' : 'Secure payment – card or PayPal'}</Txt>
           {mm.data ? <Txt size="xs" muted style={{ textAlign: 'center', marginTop: space.sm }}>{lang === 'fr' ? '— ou —' : '— or —'}</Txt> : null}
           {!mm.data ? null : mmCurrency
