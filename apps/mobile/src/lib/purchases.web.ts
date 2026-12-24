@@ -63,9 +63,10 @@ export async function mobileMoneyAvailable(): Promise<MobileMoney> {
 }
 
 /** Opens the Stripe customer portal directly for the signed-in subscriber (no e-mail login step). */
-export async function stripePortal(): Promise<void> {
+export async function stripePortal(opts?: { returnUrl?: boolean }): Promise<string> {
   if (!supabase) throw new Error('NO_BACKEND');
   const { data, error } = await supabase.functions.invoke('stripe-checkout', { body: { action: 'portal' } });
   if (error || !data?.url) throw new Error('PORTAL_FAILED');
-  window.location.assign(data.url);
+  if (!opts?.returnUrl) window.location.assign(data.url);
+  return data.url as string;
 }

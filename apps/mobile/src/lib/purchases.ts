@@ -56,4 +56,4 @@ export async function stripeStatus(): Promise<StripeSubscription | null> { retur
 export async function trialAvailable(): Promise<boolean> { return true; }
 export type MobileMoney = { mobileMoney: boolean; test?: boolean; countries?: { code: string; fr: string; en: string; currency: string; operators: { code: string; name: string; logo: string | null }[] }[] };
 export async function mobileMoneyAvailable(): Promise<MobileMoney> { return { mobileMoney: false }; }
-export async function stripePortal(): Promise<void> { throw new Error('WEB_ONLY'); }
+export async function stripePortal(_opts?: { returnUrl?: boolean }): Promise<string> { throw new Error('WEB_ONLY'); }

@@ -5,6 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, usePathname } from 'expo-router';
 import { BasketIcon } from './Basket';
+import { AccountMenu, PremiumAction, RefreshButton } from './HeaderActions';
 import type { ReactNode } from 'react';
 import { Image, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { APP_NAME, ACTIVE_MARKETS, MARKET_LABEL } from '@chart-boursafrikia/core';
@@ -66,6 +67,7 @@ export function TopNav() {
   const c = useChromeCopy();
   const { plan } = useSettings();
   const path = usePathname();
+  const { width } = useWindowDimensions();
   const items: [string, string, string][] = [
     ['/', t.tabs.dashboard, '◎'], ['/screener', t.tabs.screener, '⌕'], ['/watchlist', t.tabs.watchlist, '☆'],
     ['/assistant', t.tabs.assistant, '✦'], ['/previsions', lang === 'en' ? 'Forecasts' : 'Prévisions', '🔮'], ['/more', t.tabs.more, '≡'],
@@ -74,7 +76,7 @@ export function TopNav() {
   return (
     <View accessibilityRole="header" style={{ backgroundColor: th.card, borderBottomWidth: 1, borderBottomColor: th.border }}>
       <View style={{ maxWidth: CONTENT_MAX, width: '100%', alignSelf: 'center', paddingHorizontal: space.xl, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
-        <Pressable accessibilityRole="link" onPress={() => router.navigate('/')} style={{ gap: 2 }}>
+        <Pressable accessibilityRole="link" accessibilityLabel={lang === 'fr' ? 'Retour à l’accueil' : 'Back to home'} onPress={() => router.navigate('/')} style={{ gap: 2, cursor: 'pointer' } as never}>
           <Logo />
           <Text style={{ color: th.textMuted, fontSize: font.xs, fontWeight: '600', marginLeft: 48 }}>{c.tagline}</Text>
         </Pressable>
@@ -96,16 +98,11 @@ export function TopNav() {
           })}
         </View>
         <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
-          {plan !== 'premium' ? (
-            <Pressable accessibilityRole="button" onPress={() => router.push('/premium')} style={{ backgroundColor: th.accent, paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill }}>
-              <Text style={{ color: th.accentText, fontWeight: '800', fontSize: 14 }}>★ {c.premium}</Text>
-            </Pressable>
-          ) : <Text style={{ color: th.accent, fontWeight: '800' }}>★ Premium</Text>}
+          <PremiumAction pill={width >= 1400} />
           <BasketIcon size={18} />
           <AlertBell size={18} />
-          <Pressable accessibilityRole="button" onPress={() => router.push('/more')} style={{ borderWidth: 1, borderColor: th.border, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill }}>
-            <Text style={{ color: th.text, fontWeight: '600', fontSize: 14 }}>👤</Text>
-          </Pressable>
+          <RefreshButton />
+          <AccountMenu />
         </View>
       </View>
     </View>
@@ -131,17 +128,25 @@ export function AlertBell({ size = 16 }: { size?: number }) {
   );
 }
 
-/** Small strip shown at the top of every mobile screen: what the app is. */
+/** Phone header on every screen: logo (back to home), basket, alerts, Premium / « Mon abonnement », « Actualiser », account menu. */
 export function BrandStrip() {
   const th = useTheme();
-  const c = useChromeCopy();
+  const { lang } = useT();
+  const { width } = useWindowDimensions();
+  const showName = width >= 400;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: th.cardAlt, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start', maxWidth: '100%' }}>
-      <Image source={require('../../assets/logo-mark.png')} accessibilityIgnoresInvertColors style={{ width: 20, height: 20, borderRadius: 5 }} />
-      <Text style={{ color: th.text, fontSize: 12, fontWeight: '700', flexShrink: 0 }} numberOfLines={1}>{APP_NAME}</Text>
-      <Text style={{ color: th.textMuted, fontSize: 12, flexShrink: 1 }} numberOfLines={1}>· {c.strip}</Text>
-      <BasketIcon size={14} />
-      <AlertBell size={14} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 }}>
+      <Pressable accessibilityRole="link" accessibilityLabel={lang === 'fr' ? 'Retour à l’accueil' : 'Back to home'} onPress={() => router.navigate('/')}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0, cursor: 'pointer' } as never}>
+        <Image source={require('../../assets/logo-mark.png')} accessibilityIgnoresInvertColors style={{ width: 30, height: 30, borderRadius: 7 }} />
+        {showName ? <Text style={{ color: th.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>{APP_NAME}</Text> : null}
+      </Pressable>
+      <View style={{ flex: 1 }} />
+      <BasketIcon size={16} />
+      <AlertBell size={16} />
+      <PremiumAction compact />
+      <RefreshButton />
+      <AccountMenu />
     </View>
   );
 }
@@ -190,7 +195,9 @@ export function Footer() {
   const c = useChromeCopy();
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: th.border, paddingTop: space.lg, marginTop: space.xl, gap: 4 }}>
-      <Logo size={16} />
+      <Pressable accessibilityRole="link" accessibilityLabel={c === copy.fr ? 'Retour à l’accueil' : 'Back to home'} onPress={() => router.navigate('/')} style={{ alignSelf: 'flex-start', cursor: 'pointer' } as never}>
+        <Logo size={16} />
+      </Pressable>
       <Text style={{ color: th.textMuted, fontSize: font.sm }}>{c.footer}</Text>
       <Text style={{ color: th.textMuted, fontSize: font.xs }}>{c.disclaimer}</Text>
     </View>

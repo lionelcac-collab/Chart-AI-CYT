@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Platform, View } from 'react-native';
+import { Image, Platform, Pressable, View } from 'react-native';
 import { PRICING } from '@chart-boursafrikia/core';
 import { Button, Card, Pill, Row, Screen, Txt } from '../components/ui';
 import { useT } from '../i18n';
@@ -9,6 +9,7 @@ import { api } from '../lib/api';
 import { buy, getPackages, mobileMoneyAvailable, restore, stripeCheckout, supportsInAppPurchases, supportsStripe, trialAvailable, verifyWebPayment, webCheckout, type PurchasesPackage } from '../lib/purchases';
 import { DEMO_MODE, supabase } from '../lib/supabase';
 import { useSettings } from '../settings';
+import { fmtShortDate, openManageSubscription, useSubscription } from '../lib/subscription';
 import { space, useTheme } from '../theme';
 
 const PAYMENT_LOGOS = [
@@ -37,6 +38,7 @@ export default function Premium() {
   const th = useTheme();
   const { t, lang } = useT();
   const { setPlan } = useSettings();
+  const sub = useSubscription();
   const [period, setPeriod] = useState<'monthly' | 'yearly'>('yearly');
   const [currency, setCurrency] = useState<keyof typeof PRICING>('XOF');
   const [busy, setBusy] = useState(false);
@@ -135,6 +137,25 @@ export default function Premium() {
   const mmCurrencies = [...new Set((mm.data?.countries ?? []).map((c) => c.currency))].join(', ');
   return (
     <Screen edges={['bottom']}>
+      {sub.premium ? (
+        <View accessibilityRole="summary" style={{ borderWidth: 1, borderColor: th.accent, backgroundColor: th.tint, borderRadius: 16, padding: space.lg, gap: space.sm }}>
+          <Txt weight="800">{sub.endDate
+            ? (lang === 'fr' ? `Vous êtes Premium jusqu’au ${fmtShortDate(sub.endDate)}` : `You are Premium until ${fmtShortDate(sub.endDate)}`)
+            : (lang === 'fr' ? 'Vous êtes Premium, sans date de fin' : 'You are Premium, no end date')}</Txt>
+          <Txt size="sm" muted>{sub.formula}{sub.sub && !sub.sub.cancelAtPeriodEnd && sub.sub.nextDate ? (lang === 'fr' ? ' · renouvellement automatique' : ' · auto-renewal') : ''}</Txt>
+          {sub.sub ? (
+            <Pressable accessibilityRole="button" onPress={() => { void openManageSubscription(sub.email, true); }}
+              style={({ pressed }) => ({ height: 44, borderRadius: 12, backgroundColor: th.gold, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+              <Txt weight="800" color={th.goldText}>{lang === 'fr' ? 'Gérer mon abonnement' : 'Manage my subscription'}</Txt>
+            </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/more', params: { section: 'abonnement' } })}
+              style={({ pressed }) => ({ height: 44, borderRadius: 12, borderWidth: 1, borderColor: th.gold, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+              <Txt weight="800">{lang === 'fr' ? 'Mon abonnement' : 'My subscription'}</Txt>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
       <View style={{ alignItems: 'center', gap: 4 }}>
         <Txt size="xxl" weight="800" color={th.accent}>✦ {t.premium.title}</Txt>
         <Txt muted>{t.premium.subtitle}</Txt>

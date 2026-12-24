@@ -7,6 +7,7 @@ import { SNAPSHOT } from '../lib/snapshot';
 import { DEMO_MODE } from '../lib/supabase';
 import { font, radius, space, useTheme } from '../theme';
 import { BrandStrip, CONTENT_MAX, Footer, useIsDesktop } from './Chrome';
+import { UpdateNotice } from './HeaderActions';
 
 export function Txt({ children, size = 'md', weight = '400', color, muted, style, numberOfLines, onPress }: {
   children: ReactNode; size?: keyof typeof font; weight?: TextStyle['fontWeight']; color?: string; muted?: boolean; style?: StyleProp<TextStyle>; numberOfLines?: number; onPress?: () => void;
@@ -41,11 +42,14 @@ export function Screen({ children, scroll = true, refreshing, onRefresh, edges =
   const t = useTheme();
   const desktop = useIsDesktop();
   // Desktop: the top navigation already carries the brand; phones get a small strip on every screen.
-  const strip = brand && !desktop ? <BrandStrip /> : null;
+  // The phone header is on every screen (the home page too): logo, Premium / « Mon abonnement », « Actualiser », account.
+  void brand;
+  const strip = !desktop ? <BrandStrip /> : null;
   const maxWidth = desktop ? CONTENT_MAX : 960;
   return (
     <SafeAreaView edges={desktop ? [] : edges} style={{ flex: 1, backgroundColor: t.bg }}>
       <DemoBanner />
+      <UpdateNotice />
       {scroll ? (
         <ScrollView
           contentContainerStyle={{ padding: desktop ? space.xl : space.lg, gap: space.lg, paddingBottom: space.xxl * 2, maxWidth, width: '100%', alignSelf: 'center' }}

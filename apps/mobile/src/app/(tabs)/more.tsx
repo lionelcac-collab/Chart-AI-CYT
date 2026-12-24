@@ -9,7 +9,7 @@ import { useT } from '../../i18n';
 import { SNAPSHOT } from '../../lib/snapshot';
 import { DEMO_MODE, supabase, currentUser } from '../../lib/supabase';
 import { usePremiumBadge } from '../../components/UpgradePrompt';
-import { stripePortal, stripeStatus, supportsStripe } from '../../lib/purchases';
+import { openManageSubscription, useSubscription } from '../../lib/subscription';
 import { useSettings } from '../../settings';
 import { space, useTheme } from '../../theme';
 
@@ -28,30 +28,15 @@ export default function More() {
   const { t, lang } = useT();
   const s = useSettings();
   const premiumBadge = usePremiumBadge();
+  const sub = useSubscription();
   const qc = useQueryClient();
   const user = useQuery({ queryKey: ['user'], queryFn: currentUser, staleTime: Infinity });
   const isAdmin = useQuery({
     queryKey: ['is-admin', user.data?.id], enabled: !!user.data,
     queryFn: async () => (supabase && user.data ? ((await supabase.rpc('is_admin', { uid: user.data.id })).data === true) : false),
   });
-  // Stripe subscription (web): next charge date and amount, link to the customer portal.
-  const stripeSub = useQuery({ queryKey: ['stripe-sub', user.data?.id], queryFn: stripeStatus, enabled: supportsStripe && !!user.data, staleTime: 5 * 60_000 });
   const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
   const fmtAmount = (v: number, c: string) => `${new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: c === 'XOF' || c === 'XAF' ? 0 : 2 }).format(v)} ${c === 'XOF' || c === 'XAF' ? 'FCFA' : c}`;
-  const myPlan = useQuery({
-    queryKey: ['my-plan', user.data?.id], enabled: !!user.data && !!supabase, staleTime: 60_000,
-    queryFn: async () => {
-      const { data } = await supabase!.from('profiles').select('plan, premium_until').eq('id', user.data!.id).maybeSingle();
-      return { plan: (data?.plan ?? 'free') as string, until: (data?.premium_until ?? null) as string | null };
-    },
-  });
-  const [portalBusy, setPortalBusy] = useState(false);
-  const openPortal = async () => {
-    setPortalBusy(true);
-    try { await stripePortal(); }
-    catch { Alert.alert(lang === 'fr' ? 'Portail indisponible' : 'Portal unavailable', lang === 'fr' ? 'Réessayez dans un instant ou écrivez à hello@otheon-tech.com.' : 'Please retry or contact hello@otheon-tech.com.'); }
-    finally { setPortalBusy(false); }
-  };
   const [newPw, setNewPw] = useState('');
   const [pwMsg, setPwMsg] = useState<string | null>(null);
   const changePassword = async () => {
@@ -70,11 +55,44 @@ export default function More() {
   return (
     <Screen>
       <Txt size="xl" weight="800">{t.tabs.more}</Txt>
-      <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Txt weight="700">{s.plan === 'premium' ? `${APP_NAME} Premium ✦` : t.common.free}</Txt>
-          {s.plan === 'free' ? <Pill label={t.premium.trial} bg={th.accent} color={th.accentText} onPress={() => router.push('/premium')} /> : null}
+      {/* My subscription — first thing on the page, for everyone (admin included) */}
+      <View accessibilityRole="summary" style={{ borderWidth: 1, borderColor: th.accent, backgroundColor: th.tint, borderRadius: 16, padding: space.lg, gap: space.sm }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Txt size="lg" weight="800">{lang === 'fr' ? 'Mon abonnement' : 'My subscription'}</Txt>
+          {sub.premium ? <View style={{ borderWidth: 1, borderColor: th.gold, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}><Txt size="xs" weight="800">Premium ✓</Txt></View> : null}
         </Row>
+        <Txt weight="700">{sub.formula}{sub.sub?.status === 'trialing' ? (lang === 'fr' ? ' · essai gratuit en cours' : ' · free trial') : ''}{sub.isAdmin && sub.lifetime ? (lang === 'fr' ? ' · accès administrateur' : ' · admin access') : ''}</Txt>
+        {sub.sub ? (
+          <Txt size="sm" muted>{sub.sub.cancelAtPeriodEnd || !sub.sub.nextDate
+            ? (lang === 'fr' ? `Résilié : accès Premium jusqu’au ${fmtDate(sub.sub.periodEnd)}.` : `Cancelled: Premium until ${fmtDate(sub.sub.periodEnd)}.`)
+            : (lang === 'fr'
+              ? `Prochain prélèvement : ${sub.sub.nextAmount != null ? fmtAmount(sub.sub.nextAmount, sub.sub.currency) + ' le ' : 'le '}${fmtDate(sub.sub.nextDate)}.`
+              : `Next charge: ${sub.sub.nextAmount != null ? fmtAmount(sub.sub.nextAmount, sub.sub.currency) + ' on ' : ''}${fmtDate(sub.sub.nextDate)}.`)}</Txt>
+        ) : sub.premium ? (
+          <Txt size="sm" muted>{sub.until
+            ? (lang === 'fr' ? `Accès Premium jusqu’au ${fmtDate(sub.until)} · sans renouvellement automatique.` : `Premium until ${fmtDate(sub.until)} · no auto-renewal.`)
+            : (lang === 'fr' ? 'Sans date de fin · aucun prélèvement.' : 'No end date · no charge.')}</Txt>
+        ) : (
+          <Txt size="sm" muted>{lang === 'fr' ? 'Cours en séance, analyses IA illimitées, prévisions, consensus complet, alertes illimitées. Essai gratuit de 7 jours.' : 'Intraday prices, unlimited AI, forecasts, full consensus, unlimited alerts. 7-day free trial.'}</Txt>
+        )}
+        {!sub.premium ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/premium')} style={({ pressed }) => ({ height: 44, borderRadius: 12, backgroundColor: th.gold, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+            <Txt weight="800" color={th.goldText}>{lang === 'fr' ? 'Passer Premium' : 'Go Premium'}</Txt>
+          </Pressable>
+        ) : sub.sub ? (
+          <Pressable accessibilityRole="button" onPress={() => { void openManageSubscription(sub.email, true); }} style={({ pressed }) => ({ height: 44, borderRadius: 12, backgroundColor: th.gold, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+            <Txt weight="800" color={th.goldText}>{lang === 'fr' ? 'Gérer mon abonnement' : 'Manage my subscription'}</Txt>
+          </Pressable>
+        ) : sub.until ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/premium')} style={({ pressed }) => ({ height: 44, borderRadius: 12, borderWidth: 1, borderColor: th.gold, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+            <Txt weight="800">{lang === 'fr' ? 'Prolonger mon accès' : 'Extend my access'}</Txt>
+          </Pressable>
+        ) : null}
+        <Txt size="xs" muted>{sub.sub || !sub.premium
+          ? (lang === 'fr' ? 'Factures, changement de carte, résiliation' : 'Invoices, card change, cancellation')
+          : sub.until ? (lang === 'fr' ? 'Payé par Mobile Money : rien à résilier, l’accès s’arrête à la date indiquée.' : 'Paid by Mobile Money: nothing to cancel.')
+          : (lang === 'fr' ? 'Aucun abonnement payant à gérer.' : 'No paid subscription to manage.')}</Txt>
+        {sub.isAdmin ? <Item label={lang === 'fr' ? '📊 Gestion des abonnements et souscriptions (admin)' : '📊 Subscriptions management (admin)'} onPress={() => router.push({ pathname: '/admin', params: { tab: 'subscriptions' } })} /> : null}
         {DEMO_MODE ? (
           <>
             <Txt size="xs" muted>{SNAPSHOT
@@ -83,38 +101,12 @@ export default function More() {
             {SNAPSHOT && SNAPSHOT.kind !== 'db' ? null : <Pill label={lang === 'fr' ? 'Aperçu Premium (démo)' : 'Premium preview (demo)'} active={s.plan === 'premium'} onPress={() => s.setPlan(s.plan === 'premium' ? 'free' : 'premium')} />}
           </>
         ) : null}
-      </Card>
+      </View>
       {!DEMO_MODE ? (
         <Card title={t.more.account}>
           {user.data ? (
             <>
               <Txt size="sm" muted>{user.data.email}{isAdmin.data ? (lang === 'fr' ? ' · Super administrateur' : ' · Super admin') : ''}</Txt>
-              {/* My subscription: shown to every signed-in user, admin included */}
-              <View style={{ backgroundColor: th.cardAlt, borderRadius: 10, padding: space.md, gap: 4, marginTop: space.sm }}>
-                <Txt size="sm" weight="700">{lang === 'fr' ? 'Mon abonnement' : 'My subscription'}</Txt>
-                {stripeSub.data ? (
-                  <>
-                    <Txt size="sm">{lang === 'fr' ? `Premium ${stripeSub.data.interval === 'year' ? 'annuel' : 'mensuel'} · carte / PayPal${stripeSub.data.status === 'trialing' ? ' · essai gratuit en cours' : ''}` : `Premium ${stripeSub.data.interval === 'year' ? 'yearly' : 'monthly'} · card / PayPal${stripeSub.data.status === 'trialing' ? ' · free trial' : ''}`}</Txt>
-                    <Txt size="sm" muted>{stripeSub.data.cancelAtPeriodEnd || !stripeSub.data.nextDate
-                      ? (lang === 'fr' ? `Résilié : accès Premium jusqu’au ${fmtDate(stripeSub.data.periodEnd)}.` : `Cancelled: Premium until ${fmtDate(stripeSub.data.periodEnd)}.`)
-                      : (lang === 'fr'
-                        ? `Prochain prélèvement : ${stripeSub.data.nextAmount != null ? fmtAmount(stripeSub.data.nextAmount, stripeSub.data.currency) + ' le ' : 'le '}${fmtDate(stripeSub.data.nextDate)}.`
-                        : `Next charge: ${stripeSub.data.nextAmount != null ? fmtAmount(stripeSub.data.nextAmount, stripeSub.data.currency) + ' on ' : ''}${fmtDate(stripeSub.data.nextDate)}.`)}</Txt>
-                    <Item label={lang === 'fr' ? '💳 Gérer mon abonnement et mes factures' : '💳 Manage my subscription and invoices'} badge={portalBusy ? '…' : undefined} onPress={openPortal} />
-                  </>
-                ) : myPlan.data?.plan === 'premium' ? (
-                  <Txt size="sm">{myPlan.data.until
-                    ? (lang === 'fr' ? `Premium actif jusqu’au ${fmtDate(myPlan.data.until)} · sans renouvellement automatique.` : `Premium until ${fmtDate(myPlan.data.until)} · no auto-renewal.`)
-                    : isAdmin.data ? (lang === 'fr' ? 'Premium à vie · accès administrateur, aucun prélèvement.' : 'Lifetime Premium · admin access, no charge.')
-                    : (lang === 'fr' ? 'Premium à vie · aucun prélèvement.' : 'Lifetime Premium · no charge.')}</Txt>
-                ) : (
-                  <>
-                    <Txt size="sm" muted>{lang === 'fr' ? 'Formule gratuite · aucun abonnement en cours.' : 'Free plan · no active subscription.'}</Txt>
-                    <Item label={lang === 'fr' ? '✦ Voir les offres Premium' : '✦ See Premium offers'} onPress={() => router.push('/premium')} />
-                  </>
-                )}
-                {isAdmin.data ? <Item label={lang === 'fr' ? '📊 Gestion des abonnements et souscriptions (admin)' : '📊 Subscriptions management (admin)'} onPress={() => router.push({ pathname: '/admin', params: { tab: 'subscriptions' } })} /> : null}
-              </View>
               <TextInput value={newPw} onChangeText={setNewPw} secureTextEntry autoComplete="new-password" placeholder={lang === 'fr' ? 'Nouveau mot de passe (10 caractères min.)' : 'New password (min. 10 characters)'} placeholderTextColor={th.textMuted}
                 accessibilityLabel={lang === 'fr' ? 'Nouveau mot de passe' : 'New password'}
                 style={{ backgroundColor: th.cardAlt, color: th.text, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: th.border }} />
