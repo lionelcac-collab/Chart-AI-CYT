@@ -19,6 +19,20 @@ const PAYMENT_LOGOS = [
   { name: 'Apple Pay', src: require('../../assets/payments/apple-pay.png') },
 ];
 
+const OPERATOR_COLORS: [RegExp, string, string][] = [
+  [/orange/i, '#FF7900', '#FFFFFF'], [/mtn/i, '#FFCC00', '#1A1A1A'], [/wave/i, '#1DC8FF', '#0B2545'],
+  [/moov/i, '#0066B3', '#FFFFFF'], [/airtel/i, '#E40000', '#FFFFFF'], [/free|yas/i, '#CD1E25', '#FFFFFF'],
+];
+function OperatorBadge({ name }: { name: string }) {
+  const th = useTheme();
+  const c = OPERATOR_COLORS.find(([re]) => re.test(name));
+  return (
+    <View style={{ height: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 6, backgroundColor: c?.[1] ?? th.cardAlt }}>
+      <Txt size="sm" weight="800" color={c?.[2] ?? th.text}>{name}</Txt>
+    </View>
+  );
+}
+
 export default function Premium() {
   const th = useTheme();
   const { t, lang } = useT();
@@ -27,10 +41,17 @@ export default function Premium() {
   const [currency, setCurrency] = useState<keyof typeof PRICING>('XOF');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const { paymentId, paiement, plan: planParam, currency: currencyParam, connecte } = useLocalSearchParams<{ paymentId?: string; paiement?: string; plan?: string; currency?: string; connecte?: string }>();
+  const { paymentId: paymentParam, paiement, plan: planParam, currency: currencyParam, connecte } = useLocalSearchParams<{ paymentId?: string; paiement?: string; plan?: string; currency?: string; connecte?: string }>();
+  // The payment page may append its own parameters to the return address: keep the payment number only.
+  const paymentId = paymentParam ? (String(paymentParam).match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/i)?.[0] ?? String(paymentParam)) : undefined;
   const trial = useQuery({ queryKey: ['trial-available'], queryFn: trialAvailable, enabled: supportsStripe });
   const trialOk = trial.data !== false;
-  const mm = useQuery({ queryKey: ['mobile-money'], queryFn: mobileMoneyAvailable, enabled: supportsStripe, staleTime: 10 * 60_000 });
+  const mm = useQuery({ queryKey: ['mobile-money'], queryFn: mobileMoneyAvailable, enabled: supportsStripe, staleTime: 5 * 60_000 });
+  const mmOn = !!mm.data?.mobileMoney;
+  const [countryPick, setCountry] = useState<string | null>(null);
+  const mmCountries = (mm.data?.countries ?? []).filter((c) => c.currency === currency);
+  const mmCountry = mmCountries.find((c) => c.code === countryPick) ?? (mmCountries.length === 1 ? mmCountries[0] : undefined);
+  const mmListed = !!mm.data?.countries; // pawaPay gives the countries; the older gateways do not
   // Back from the sign-in screen: the offer picked before signing in is restored.
   useEffect(() => {
     if (connecte !== '1') return;
@@ -63,7 +84,9 @@ export default function Premium() {
       if (stop) return;
       if (r.ok) { setPlan(await api.plan()); setMsg(lang === 'fr' ? 'Paiement confirmé : votre accès Premium est actif. Merci !' : 'Payment confirmed: Premium is active. Thank you!'); return; }
       if (r.status === 'failed' || r.status === 'cancelled') { setMsg(lang === 'fr' ? 'Le paiement n’a pas abouti. Aucun montant n’a été validé ; vous pouvez réessayer.' : 'The payment did not go through. You can try again.'); return; }
-      if (++tries < 10) setTimeout(check, 4000);
+      if (r.status === 'not_started' && tries >= 3) { setMsg(lang === 'fr' ? 'Aucun paiement n’a été lancé. Vous pouvez réessayer quand vous voulez.' : 'No payment was started. You can try again whenever you like.'); return; }
+      if (r.status === 'pending' && tries === 1) setMsg(lang === 'fr' ? 'Paiement en attente : validez-le sur votre téléphone avec votre code secret.' : 'Payment pending: approve it on your phone with your PIN.');
+      if (++tries < 20) setTimeout(check, 4000);
       else setMsg(lang === 'fr' ? 'Paiement en cours de confirmation. Votre accès Premium s’activera automatiquement dès réception ; contactez hello@otheon-tech.com si besoin.' : 'Payment pending confirmation. Premium will activate automatically.');
     };
     check();
@@ -97,11 +120,19 @@ export default function Premium() {
 
   async function mobileMoney() {
     setBusy(true); setMsg(null);
-    try { await webCheckout(period, currency); }
+    try {
+      const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+      if (!data.session) { router.push({ pathname: '/auth', params: { next: 'premium', plan: period, currency } }); return; }
+      if (mmListed && !mmCountry) { setMsg(lang === 'fr' ? 'Choisissez d’abord le pays de votre compte Mobile Money.' : 'First choose the country of your Mobile Money account.'); return; }
+      await webCheckout(period, currency, mmCountry?.code, lang);
+    }
     catch { setMsg(lang === 'fr' ? 'Le paiement Mobile Money est momentanément indisponible. Réessayez plus tard ou payez par carte / PayPal.' : 'Mobile Money is temporarily unavailable. Please pay by card or PayPal.'); }
     finally { setBusy(false); }
   }
-  const mmCurrency = currency === 'XOF' || currency === 'XAF' || currency === 'NGN';
+  const mmCurrency = mmListed ? mmCountries.length > 0 : currency === 'XOF' || currency === 'XAF' || currency === 'NGN';
+  const mmAmount = label(period === 'yearly' ? p.yearly : p.monthly);
+  const mmDuration = period === 'yearly' ? (lang === 'fr' ? '12 mois' : '12 months') : (lang === 'fr' ? '1 mois' : '1 month');
+  const mmCurrencies = [...new Set((mm.data?.countries ?? []).map((c) => c.currency))].join(', ');
   return (
     <Screen edges={['bottom']}>
       <View style={{ alignItems: 'center', gap: 4 }}>
@@ -131,15 +162,25 @@ export default function Premium() {
             {PAYMENT_LOGOS.map((l) => <Image key={l.name} source={l.src} accessibilityLabel={l.name} style={{ width: 57, height: 36 }} resizeMode="contain" />)}
           </Row>
           <Txt size="xs" muted style={{ textAlign: 'center' }}>🔒 {lang === 'fr' ? 'Paiement sécurisé – carte bancaire ou PayPal' : 'Secure payment – card or PayPal'}</Txt>
-          {mm.data ? <Txt size="xs" muted style={{ textAlign: 'center', marginTop: space.sm }}>{lang === 'fr' ? '— ou —' : '— or —'}</Txt> : null}
-          {!mm.data ? null : mmCurrency
-            ? <Button label={lang === 'fr' ? 'Payer par Mobile Money (Orange Money, Wave, MTN…)' : 'Pay with Mobile Money'} variant="secondary" disabled={busy} onPress={mobileMoney} />
-            : <Txt size="xs" muted style={{ textAlign: 'center' }}>{lang === 'fr' ? 'Mobile Money disponible en FCFA (XOF, XAF) et en naira (NGN).' : 'Mobile Money is available in FCFA (XOF, XAF) and naira (NGN).'}</Txt>}
+          {mmOn ? <Txt size="xs" muted style={{ textAlign: 'center', marginTop: space.sm }}>{lang === 'fr' ? '— ou —' : '— or —'}</Txt> : null}
+          {!mmOn ? null : mmCurrency ? (
+            <Card style={{ gap: space.md }}>
+              <Txt weight="800" style={{ textAlign: 'center' }}>{lang === 'fr' ? 'Payer par Mobile Money' : 'Pay with Mobile Money'}{mm.data?.test ? ' · TEST' : ''}</Txt>
+              {mmCountries.length > 1 ? (
+                <Row style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
+                  {mmCountries.map((c) => <Pill key={c.code} label={lang === 'fr' ? c.fr : c.en} active={mmCountry?.code === c.code} onPress={() => setCountry(c.code)} />)}
+                </Row>
+              ) : null}
+              {mmCountry ? <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>{mmCountry.operators.map((o) => <OperatorBadge key={o.code} name={o.name} />)}</Row> : null}
+              <Button label={lang === 'fr' ? `Payer ${mmAmount} pour ${mmDuration}` : `Pay ${mmAmount} for ${mmDuration}`} disabled={busy} onPress={mobileMoney} />
+              <Txt size="xs" muted style={{ textAlign: 'center' }}>{lang === 'fr' ? 'Paiement unique, sans essai gratuit ni renouvellement. Vous validez sur votre téléphone avec votre code secret.' : 'One-off payment, no free trial and no renewal. You approve it on your phone with your PIN.'}</Txt>
+            </Card>
+          ) : <Txt size="xs" muted style={{ textAlign: 'center' }}>{mmListed ? (lang === 'fr' ? `Mobile Money disponible en ${mmCurrencies}.` : `Mobile Money is available in ${mmCurrencies}.`) : (lang === 'fr' ? 'Mobile Money disponible en FCFA (XOF, XAF) et en naira (NGN).' : 'Mobile Money is available in FCFA (XOF, XAF) and naira (NGN).')}</Txt>}
         </>
       ) : <Button label={t.premium.cta} loading={busy} onPress={subscribe} />}
       {supportsInAppPurchases ? <Button label={t.premium.restore} variant="ghost" onPress={async () => { if (await restore()) { setPlan('premium'); router.back(); } }} /> : null}
       {msg ? <Txt size="sm" color={th.warn} style={{ textAlign: 'center' }}>{msg}</Txt> : null}
-      <Txt size="xs" muted style={{ marginTop: space.md }}>{Platform.OS === 'web' ? (lang === 'fr' ? 'Carte bancaire / PayPal : abonnement renouvelé automatiquement à la fin de chaque période, résiliable à tout moment depuis « Gérer mon abonnement et mes factures » (menu Plus). ' + (mm.data ? 'Mobile Money : accès Premium pour la durée payée, sans renouvellement automatique.' : '') : 'Card / PayPal: auto-renewing subscription, cancel anytime from “Manage my subscription and invoices” (More menu).' + (mm.data ? ' Mobile Money: Premium for the period paid, no auto-renewal.' : '')) : t.premium.legal}</Txt>
+      <Txt size="xs" muted style={{ marginTop: space.md }}>{Platform.OS === 'web' ? (lang === 'fr' ? 'Carte bancaire / PayPal : abonnement renouvelé automatiquement à la fin de chaque période, résiliable à tout moment depuis « Gérer mon abonnement et mes factures » (menu Plus). ' + (mmOn ? 'Mobile Money : accès Premium pour la durée payée, sans renouvellement automatique.' : '') : 'Card / PayPal: auto-renewing subscription, cancel anytime from “Manage my subscription and invoices” (More menu).' + (mmOn ? ' Mobile Money: Premium for the period paid, no auto-renewal.' : '')) : t.premium.legal}</Txt>
       <Row style={{ justifyContent: 'center' }}>
         <Txt size="xs" color={th.info} onPress={() => router.push('/legal/terms')}>{t.more.terms}</Txt>
         <Txt size="xs" muted>·</Txt>

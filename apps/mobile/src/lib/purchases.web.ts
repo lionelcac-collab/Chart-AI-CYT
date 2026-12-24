@@ -1,4 +1,4 @@
-// Web: no store billing. Checkout via mobile money / card (Moneroo, or CinetPay) through the `payment-init` edge function.
+// Web: no store billing. Checkout via mobile money / card (pawaPay, or Moneroo / CinetPay) through the `payment-init` edge function.
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from './supabase';
 
@@ -11,9 +11,9 @@ export async function buy(_pkg: PurchasesPackage) { return false; }
 export async function restore() { return false; }
 export const supportsInAppPurchases = false;
 
-export async function webCheckout(plan: 'monthly' | 'yearly', currency: string): Promise<void> {
+export async function webCheckout(plan: 'monthly' | 'yearly', currency: string, country?: string, lang?: string): Promise<void> {
   if (!supabase) throw new Error('NO_BACKEND');
-  const { data, error } = await supabase.functions.invoke('payment-init', { body: { plan, currency } });
+  const { data, error } = await supabase.functions.invoke('payment-init', { body: { plan, currency, country, lang } });
   if (error || !data?.paymentUrl) throw new Error('PAYMENT_INIT_FAILED');
   // Same tab: the payment page sends the user back to /premium?paymentId=…
   if (typeof window !== 'undefined') window.location.assign(data.paymentUrl); else await WebBrowser.openBrowserAsync(data.paymentUrl);
@@ -54,11 +54,12 @@ export async function trialAvailable(): Promise<boolean> {
   return !data?.trial_used;
 }
 
-/** Real Mobile Money available? (false while only a sandbox key is configured) */
-export async function mobileMoneyAvailable(): Promise<boolean> {
-  if (!supabase) return false;
+export type MobileMoney = { mobileMoney: boolean; test?: boolean; countries?: { code: string; fr: string; en: string; currency: string; operators: { code: string; name: string; logo: string | null }[] }[] };
+/** What Mobile Money can offer right now (countries and operators). Nothing while only a test key is configured, except for admins. */
+export async function mobileMoneyAvailable(): Promise<MobileMoney> {
+  if (!supabase) return { mobileMoney: false };
   const { data } = await supabase.functions.invoke('payment-init', { body: { action: 'config' } });
-  return !!data?.mobileMoney;
+  return (data as MobileMoney | null) ?? { mobileMoney: false };
 }
 
 /** Opens the Stripe customer portal directly for the signed-in subscriber (no e-mail login step). */

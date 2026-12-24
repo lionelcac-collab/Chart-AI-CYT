@@ -39,7 +39,7 @@ export const supportsInAppPurchases = true;
 export type { PurchasesPackage };
 
 /** Store rules forbid steering to external payment inside the iOS/Android apps: web checkout is web-only. */
-export async function webCheckout(_plan: 'monthly' | 'yearly', _currency: string): Promise<void> {
+export async function webCheckout(_plan: 'monthly' | 'yearly', _currency: string, _country?: string, _lang?: string): Promise<void> {
   throw new Error('WEB_ONLY');
 }
 
@@ -54,5 +54,6 @@ export async function stripeCheckout(_plan: 'monthly' | 'yearly', _currency: str
 export type StripeSubscription = { status: string; currency: string; cancelAtPeriodEnd: boolean; periodEnd: string | null; nextAmount: number | null; nextDate: string | null; interval: string | null };
 export async function stripeStatus(): Promise<StripeSubscription | null> { return null; }
 export async function trialAvailable(): Promise<boolean> { return true; }
-export async function mobileMoneyAvailable(): Promise<boolean> { return false; }
+export type MobileMoney = { mobileMoney: boolean; test?: boolean; countries?: { code: string; fr: string; en: string; currency: string; operators: { code: string; name: string; logo: string | null }[] }[] };
+export async function mobileMoneyAvailable(): Promise<MobileMoney> { return { mobileMoney: false }; }
 export async function stripePortal(): Promise<void> { throw new Error('WEB_ONLY'); }

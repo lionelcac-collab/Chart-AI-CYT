@@ -172,6 +172,7 @@ function Services() {
         <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={d.payments.revenuecat.configured} warn /><Txt size="sm">RevenueCat (abonnements stores)</Txt></Row><LinkBtn label="Tableau de bord" url="https://app.revenuecat.com" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={d.payments.cinetpay.configured} warn /><Txt size="sm">CinetPay (mobile money)</Txt></Row><LinkBtn label="Tableau de bord" url="https://app.cinetpay.com" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={!!d.payments.stripe?.configured && !!d.payments.stripe?.webhookSigned} warn /><Txt size="sm">Stripe (carte, PayPal, Apple Pay){d.payments.stripe?.live ? ' · live' : ''}</Txt></Row><LinkBtn label="Tableau de bord" url="https://dashboard.stripe.com/subscriptions" /></Row>
+        <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={!!d.payments.pawapay?.live} warn /><Txt size="sm">pawaPay (Mobile Money){d.payments.pawapay?.live ? ' · live' : d.payments.pawapay?.configured ? ' · mode test' : ''}</Txt></Row><LinkBtn label="Tableau de bord" url="https://dashboard.pawapay.io" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={!!d.payments.moneroo?.live} warn /><Txt size="sm">Moneroo (mobile money){d.payments.moneroo?.configured && !d.payments.moneroo?.live ? ' · clé de test' : ''}</Txt></Row><LinkBtn label="Tableau de bord" url="https://app.moneroo.io" /></Row>
         <Txt size="xs" muted>Vercel, RevenueCat et CinetPay ne sont pas interrogés automatiquement : leurs soldes et revenus se consultent sur leurs tableaux de bord.</Txt>
       </Card>
@@ -435,8 +436,8 @@ function Audit() {
   );
 }
 
-const SUB_STATUS: Record<string, string> = { active: 'Actif', trialing: 'Essai gratuit', grace: 'Impayé (relance)', expired: 'Expiré', canceled: 'Résilié' };
-const PROVIDER: Record<string, string> = { stripe: 'Carte / PayPal (Stripe)', moneroo: 'Mobile Money (Moneroo)', cinetpay: 'Mobile Money (CinetPay)', revenuecat: 'App Store / Google Play', notchpay: 'NotchPay', flutterwave: 'Flutterwave' };
+const SUB_STATUS: Record<string, string> = { active: 'Actif', trialing: 'Essai gratuit', grace: 'Impayé (relance)', expired: 'Expiré', canceled: 'Résilié', pending: 'Paiement en attente', failed: 'Paiement non abouti' };
+const PROVIDER: Record<string, string> = { stripe: 'Carte / PayPal (Stripe)', pawapay: 'Mobile Money (pawaPay)', moneroo: 'Mobile Money (Moneroo)', cinetpay: 'Mobile Money (CinetPay)', revenuecat: 'App Store / Google Play', notchpay: 'NotchPay', flutterwave: 'Flutterwave' };
 function Subscriptions() {
   const th = useTheme();
   const [showAll, setShowAll] = useState(false);
@@ -461,7 +462,7 @@ function Subscriptions() {
         <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Abonnements Stripe</Txt><LinkBtn label="Ouvrir" url="https://dashboard.stripe.com/subscriptions" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Clients et factures Stripe</Txt><LinkBtn label="Ouvrir" url="https://dashboard.stripe.com/customers" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Paiements et remboursements</Txt><LinkBtn label="Ouvrir" url="https://dashboard.stripe.com/payments" /></Row>
-        <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Mobile Money (Moneroo)</Txt><LinkBtn label="Ouvrir" url="https://app.moneroo.io" /></Row>
+        <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Mobile Money (pawaPay)</Txt><LinkBtn label="Ouvrir" url="https://dashboard.pawapay.io" /></Row>
         <Txt size="xs" muted>Remboursement, résiliation ou changement de formule d’un client : depuis Stripe (le statut Premium se met à jour tout seul ici). Pour offrir Premium sans paiement : onglet Utilisateurs.</Txt>
       </Card>
       <Card title={`Détail (${shown.length})`} right={<Pill label={showAll ? 'Masquer expirés' : 'Voir expirés'} onPress={() => setShowAll(!showAll)} />}>

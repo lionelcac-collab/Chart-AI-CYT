@@ -21,13 +21,13 @@ export const LEGAL: Record<'disclaimer' | 'privacy' | 'terms' | 'sources', { fr:
     fr: { title: 'Confidentialité', sections: [
       { h: 'Données collectées', p: 'Adresse e-mail (compte), préférences (langue, devise, thème), listes de suivi, portefeuille virtuel, alertes, jeton de notification, historique d’abonnement. Les captures de graphique envoyées pour analyse ne sont pas conservées après traitement.' },
       { h: 'Finalités', p: 'Fournir le service, gérer l’abonnement, envoyer les alertes demandées, améliorer la fiabilité. Aucune revente de données personnelles. Aucun suivi publicitaire inter-applications sans consentement.' },
-      { h: 'Sous-traitants', p: 'Supabase (hébergement base de données), Anthropic (traitement IA des questions et images, sans entraînement sur vos données selon ses conditions API), RevenueCat / Apple / Google (abonnements), CinetPay (paiements web), Expo (notifications).' },
+      { h: 'Sous-traitants', p: 'Supabase (hébergement base de données), Anthropic (traitement IA des questions et images, sans entraînement sur vos données selon ses conditions API), RevenueCat / Apple / Google (abonnements), Stripe et pawaPay (paiements web), Expo (notifications).' },
       { h: 'Vos droits', p: 'Accès, rectification, suppression (suppression du compte depuis l’application), portabilité, opposition. Contact : privacy@chart-boursafrikia.com. Conformité RGPD et lois locales (ex. loi ivoirienne n° 2013-450, loi sénégalaise n° 2008-12, NDPA Nigeria 2023).' },
     ] },
     en: { title: 'Privacy', sections: [
       { h: 'Data collected', p: 'Email (account), preferences (language, currency, theme), watchlists, virtual portfolio, alerts, push token, subscription history. Chart screenshots sent for analysis are not stored after processing.' },
       { h: 'Purposes', p: 'Provide the service, manage subscriptions, send requested alerts, improve reliability. No sale of personal data. No cross-app ad tracking without consent.' },
-      { h: 'Processors', p: 'Supabase (database hosting), Anthropic (AI processing of questions and images, no training on your data under its API terms), RevenueCat / Apple / Google (subscriptions), CinetPay (web payments), Expo (notifications).' },
+      { h: 'Processors', p: 'Supabase (database hosting), Anthropic (AI processing of questions and images, no training on your data under its API terms), RevenueCat / Apple / Google (subscriptions), Stripe and pawaPay (web payments), Expo (notifications).' },
       { h: 'Your rights', p: 'Access, rectification, deletion (in-app account deletion), portability, objection. Contact: privacy@chart-boursafrikia.com. GDPR and local laws (e.g. Côte d’Ivoire law 2013-450, Senegal law 2008-12, Nigeria NDPA 2023).' },
     ] },
   },

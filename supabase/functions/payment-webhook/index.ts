@@ -1,7 +1,8 @@
-// Payment notifications (CinetPay, Moneroo). The payload is never trusted: the transaction is re-checked server-to-server.
+// Payment notifications (CinetPay, Moneroo, pawaPay). The payload is never trusted: the transaction is re-checked server-to-server.
 import { admin, env, handler, json } from '../_shared/runtime.ts';
 import { mirrorToRevenueCat, setPremium } from '../_shared/premium.ts';
 import { monerooSettle, monerooSignatureOk } from '../_shared/moneroo.ts';
+import { isDepositId, pawapayEnabled, pawapaySettle } from '../_shared/pawapay.ts';
 
 Deno.serve(handler(async (req) => {
   const sig = req.headers.get('x-moneroo-signature');
@@ -12,8 +13,15 @@ Deno.serve(handler(async (req) => {
     if (!evt.data?.id || !String(evt.event ?? '').startsWith('payment.')) return json({ ignored: true });
     return json(await monerooSettle(evt.data.id));
   }
-  const form = await req.formData().catch(() => null);
-  const transactionId = form?.get('cpm_trans_id')?.toString() ?? (await req.json().catch(() => ({}))).transaction_id;
+  const isJson = (req.headers.get('content-type') ?? '').includes('json');
+  const payload = isJson ? await req.json().catch(() => ({})) : {};
+  if (payload?.depositId) {
+    // pawaPay deposit callback: used as a hint only, the deposit is read back from pawaPay.
+    if (!pawapayEnabled() || !isDepositId(payload.depositId)) return json({ ignored: true });
+    return json({ received: true, status: (await pawapaySettle(payload.depositId.toLowerCase())).status });
+  }
+  const form = isJson ? null : await req.formData().catch(() => null);
+  const transactionId = form?.get('cpm_trans_id')?.toString() ?? payload?.transaction_id;
   if (!transactionId) return json({ error: 'transaction manquante' }, 400);
   const check = await fetch('https://api-checkout.cinetpay.com/v2/payment/check', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
