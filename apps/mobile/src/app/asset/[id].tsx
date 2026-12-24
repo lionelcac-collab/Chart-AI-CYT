@@ -11,6 +11,7 @@ import { Columns, useIsDesktop } from '../../components/Chrome';
 import { CompanyPanel } from '../../components/CompanyPanel';
 import { BasketForm } from '../../components/Basket';
 import { ForecastPanel } from '../../components/Forecasts';
+import { SignInPrompt, useSignedOut } from '../../components/SignInPrompt';
 import { AlertForm, AlertList } from '../../components/Alerts';
 import { NewsList } from '../../components/NewsList';
 import PriceChart from '../../components/PriceChart';
@@ -51,7 +52,12 @@ export default function AssetScreen() {
   const { plan, displayCurrency } = useSettings();
   const qc = useQueryClient();
   const desktop = useIsDesktop();
-  const [range, setRange] = useState<number>(260);
+  const signedOut = useSignedOut();
+  const [rangePick, setRange] = useState<number>(260);
+  const [rangeLocked, setRangeLocked] = useState(false);
+  // Visitors see up to 6 months of history; 1 and 3 years need a free account.
+  const range = signedOut ? Math.min(rangePick, 130) : rangePick;
+  const pickRange = (n: number) => { if (signedOut && n > 130) { setRangeLocked(true); return; } setRangeLocked(false); setRange(n); };
   const [tab, setTab] = useState<'analysis' | 'forecast' | 'company' | 'news'>('analysis');
 
   const q = useQuery({ queryKey: ['asset', assetId, plan], queryFn: () => api.asset(assetId, plan === 'premium') });
@@ -99,7 +105,7 @@ export default function AssetScreen() {
   return (
     <Screen edges={[]}>
       <Stack.Screen options={{ title: s.asset.ticker, headerShown: !desktop, headerRight: () => (
-        <Pressable accessibilityLabel={watched ? t.watchlist.remove : t.watchlist.add} onPress={() => toggle.mutate()} hitSlop={10}>
+        <Pressable accessibilityLabel={watched ? t.watchlist.remove : t.watchlist.add} onPress={() => (signedOut ? router.push('/auth') : toggle.mutate())} hitSlop={10}>
           <Txt size="xl" color={th.accent}>{watched ? '★' : '☆'}</Txt>
         </Pressable>
       ) }} />
@@ -108,7 +114,7 @@ export default function AssetScreen() {
           <Pressable accessibilityRole="link" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
             <Txt size="sm" color={th.accent} weight="700">‹ {lang === 'fr' ? 'Retour' : 'Back'}</Txt>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => toggle.mutate()}
+          <Pressable accessibilityRole="button" onPress={() => (signedOut ? router.push('/auth') : toggle.mutate())}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: th.accent, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}>
             <Txt color={th.accent}>{watched ? '★' : '☆'}</Txt>
             <Txt size="sm" weight="700">{watched ? t.watchlist.remove : t.watchlist.add}</Txt>
@@ -142,22 +148,25 @@ export default function AssetScreen() {
           <BasketForm asset={{ id: s.asset.id, ticker: s.asset.ticker, last, currency: s.asset.currency }} />
         </Card>
         <Card title={lang === 'fr' ? '🔔 Alertes sur ce titre' : '🔔 Alerts on this stock'} collapsible defaultOpen={false} badge={(myAlerts.data ?? []).filter((x) => x.asset_id === s.asset.id).length || null}>
+          {signedOut ? <SignInPrompt compact reason={lang === 'fr' ? 'Les alertes de prix sont réservées aux membres.' : 'Price alerts are for members.'} /> : <>
           <AlertForm assets={[{ id: s.asset.id, ticker: s.asset.ticker, last: last, currency: s.asset.currency }]} />
           <AlertList alerts={(myAlerts.data ?? []).filter((x) => x.asset_id === s.asset.id)} />
+          </>}
         </Card>
         {desktop ? (
           <Columns flex={[3, 2]}>{[
             <Fragment key="main">
         <Card>
           <Row gap={6}>
-            {CHART_RANGES.map(([label, n]) => <PeriodButton key={label} label={lang === 'en' ? label.replace('A', 'Y') : label} pct={periodChange(s.bars, n)} active={range === n} onPress={() => setRange(n)} />)}
+            {CHART_RANGES.map(([label, n]) => <PeriodButton key={label} label={(signedOut && n > 130 ? '🔐 ' : '') + (lang === 'en' ? label.replace('A', 'Y') : label)} pct={periodChange(s.bars, n)} active={range === n} onPress={() => pickRange(n)} />)}
           </Row>
+          {rangeLocked && signedOut ? <SignInPrompt compact reason={lang === 'fr' ? 'L’historique sur 1 an et 3 ans est réservé aux membres.' : '1- and 3-year history is for members.'} /> : null}
           {bars.length > 1 ? <PriceChart bars={bars} levels={levels} /> : <Txt muted>{t.common.unavailable}</Txt>}
           <Txt size="xs" muted>— MM50  - - MM200  · {t.asset.supports}/{t.asset.resistances}</Txt>
         </Card>
 
               <TechnicalCard tech={s.technical} currency={s.asset.currency} />
-              <ConsensusCard sheet={s} />
+              {signedOut ? <Card title={lang === 'fr' ? '🎯 Consensus et scénarios' : '🎯 Consensus and scenarios'}><SignInPrompt compact reason={lang === 'fr' ? 'Le consensus des analystes, les objectifs de cours et les scénarios sont réservés aux membres.' : 'Analyst consensus, price targets and scenarios are for members.'} /></Card> : <ConsensusCard sheet={s} />}
             </Fragment>,
             <Fragment key="side">
         <Card title={t.asset.overview}>
@@ -176,8 +185,9 @@ export default function AssetScreen() {
           <>
         <Card>
           <Row gap={6}>
-            {CHART_RANGES.map(([label, n]) => <PeriodButton key={label} label={lang === 'en' ? label.replace('A', 'Y') : label} pct={periodChange(s.bars, n)} active={range === n} onPress={() => setRange(n)} />)}
+            {CHART_RANGES.map(([label, n]) => <PeriodButton key={label} label={(signedOut && n > 130 ? '🔐 ' : '') + (lang === 'en' ? label.replace('A', 'Y') : label)} pct={periodChange(s.bars, n)} active={range === n} onPress={() => pickRange(n)} />)}
           </Row>
+          {rangeLocked && signedOut ? <SignInPrompt compact reason={lang === 'fr' ? 'L’historique sur 1 an et 3 ans est réservé aux membres.' : '1- and 3-year history is for members.'} /> : null}
           {bars.length > 1 ? <PriceChart bars={bars} levels={levels} /> : <Txt muted>{t.common.unavailable}</Txt>}
           <Txt size="xs" muted>— MM50  - - MM200  · {t.asset.supports}/{t.asset.resistances}</Txt>
         </Card>
@@ -191,14 +201,14 @@ export default function AssetScreen() {
         <RangeTable ranges={s.ranges} currency={s.asset.currency} />
         <PerformanceGrid perf={s.performance} />
         <LiquidityCard l={s.liquidity} />
-        <ConsensusCard sheet={s} />
+        {signedOut ? <Card title={lang === 'fr' ? '🎯 Consensus et scénarios' : '🎯 Consensus and scenarios'}><SignInPrompt compact reason={lang === 'fr' ? 'Le consensus des analystes, les objectifs de cours et les scénarios sont réservés aux membres.' : 'Analyst consensus, price targets and scenarios are for members.'} /></Card> : <ConsensusCard sheet={s} />}
         <TechnicalCard tech={s.technical} currency={s.asset.currency} />
         <FundamentalsCard r={s.ratios} sheet={s} />
           </>
         )}
         </>
       ) : tab === 'forecast' ? (
-        <ForecastPanel s={s} />
+        signedOut ? <Card title={lang === 'fr' ? '🔮 Prévisions' : '🔮 Forecasts'}><SignInPrompt reason={lang === 'fr' ? 'Les prévisions et leur historique de fiabilité sont réservés aux membres.' : 'Forecasts and their track record are for members.'} /></Card> : <ForecastPanel s={s} />
       ) : tab === 'company' ? (
         <CompanyPanel s={s} />
       ) : (

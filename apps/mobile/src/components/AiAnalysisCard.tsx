@@ -1,4 +1,5 @@
 import { UpgradePrompt } from './UpgradePrompt';
+import { SignInPrompt, useSignedOut } from './SignInPrompt';
 import { useMutation } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { View } from 'react-native';
@@ -14,6 +15,7 @@ export function AssetSectionsAnalysis({ assetId }: { assetId: string }) {
   const th = useTheme();
   const { t, lang, fmt } = useT();
   const { plan } = useSettings();
+  const signedOut = useSignedOut();
   const m = useMutation({ mutationFn: () => api.analyze(assetId, lang) });
   const err = m.error as ApiError | null;
 
@@ -32,8 +34,9 @@ export function AssetSectionsAnalysis({ assetId }: { assetId: string }) {
           <Txt size="sm">{lang === 'fr'
             ? 'Synthèse complète du titre par l’IA : tendance, niveaux clés, fondamentaux, scénarios haussier / central / baissier avec leurs déclencheurs, risques et données manquantes. Basée uniquement sur les données vérifiées de la fiche.'
             : 'Complete AI summary of the stock: trend, key levels, fundamentals, bull / base / bear scenarios with their triggers, risks and missing data. Based only on the verified data of this sheet.'}</Txt>
-          {plan === 'free' ? <Txt size="xs" muted>{fmt(t.asset.analysesLeft, { n: ENTITLEMENTS.free.aiAnalysesPerDay })}</Txt> : null}
-          <Button label={t.asset.analyze} icon="✦" loading={m.isPending} onPress={() => m.mutate()} />
+          {plan === 'free' && !signedOut ? <Txt size="xs" muted>{fmt(t.asset.analysesLeft, { n: ENTITLEMENTS.free.aiAnalysesPerDay })}</Txt> : null}
+          {signedOut ? <SignInPrompt compact reason={lang === 'fr' ? 'L’analyse IA est réservée aux membres. Connectez-vous pour la lancer.' : 'AI analysis is for members. Sign in to run it.'} />
+            : <Button label={t.asset.analyze} icon="✦" loading={m.isPending} onPress={() => m.mutate()} />}
           {errorText ? <Txt size="sm" color={th.warn}>{errorText}</Txt> : null}
           {err?.code === 'QUOTA_EXCEEDED' ? <UpgradePrompt compact reason={lang === 'fr' ? `Vos ${ENTITLEMENTS.free.aiAnalysesPerDay} analyses IA gratuites du jour sont utilisées. Premium : analyses illimitées.` : 'Daily free AI analyses used. Premium: unlimited.'} /> : null}
         </View>
