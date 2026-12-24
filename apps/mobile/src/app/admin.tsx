@@ -1,7 +1,7 @@
 // Back-office: visible only to admins. Every action goes through the `admin` edge function,
 // which re-checks the admin role server-side and writes to the audit log.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, TextInput, View } from 'react-native';
 import { MVP_MARKETS } from '@chart-boursafrikia/core';
@@ -10,9 +10,9 @@ import { api } from '../lib/api';
 import { fmtDate, fmtNum } from '../lib/format';
 import { radius, space, useTheme } from '../theme';
 
-type Tab = 'overview' | 'services' | 'jobs' | 'anomalies' | 'users' | 'assets' | 'actions' | 'analysts' | 'audit';
+type Tab = 'overview' | 'subscriptions' | 'services' | 'jobs' | 'anomalies' | 'users' | 'assets' | 'actions' | 'analysts' | 'audit';
 const TABS: [Tab, string][] = [
-  ['overview', 'Vue d’ensemble'], ['services', 'Services & crédits'], ['jobs', 'Collecte'], ['anomalies', 'Anomalies'], ['users', 'Utilisateurs'],
+  ['overview', 'Vue d’ensemble'], ['subscriptions', 'Abonnements'], ['services', 'Services & crédits'], ['jobs', 'Collecte'], ['anomalies', 'Anomalies'], ['users', 'Utilisateurs'],
   ['assets', 'Titres'], ['actions', 'Opérations sur titres'], ['analysts', 'Avis d’analystes'], ['audit', 'Journal'],
 ];
 
@@ -171,6 +171,8 @@ function Services() {
         <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Vercel (site web)</Txt><LinkBtn label="Utilisation" url="https://vercel.com/cyt-chart-ia/~/usage" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={d.payments.revenuecat.configured} warn /><Txt size="sm">RevenueCat (abonnements stores)</Txt></Row><LinkBtn label="Tableau de bord" url="https://app.revenuecat.com" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={d.payments.cinetpay.configured} warn /><Txt size="sm">CinetPay (mobile money)</Txt></Row><LinkBtn label="Tableau de bord" url="https://app.cinetpay.com" /></Row>
+        <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={!!d.payments.stripe?.configured && !!d.payments.stripe?.webhookSigned} warn /><Txt size="sm">Stripe (carte, PayPal, Apple Pay){d.payments.stripe?.live ? ' · live' : ''}</Txt></Row><LinkBtn label="Tableau de bord" url="https://dashboard.stripe.com/subscriptions" /></Row>
+        <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={!!d.payments.moneroo?.live} warn /><Txt size="sm">Moneroo (mobile money){d.payments.moneroo?.configured && !d.payments.moneroo?.live ? ' · clé de test' : ''}</Txt></Row><LinkBtn label="Tableau de bord" url="https://app.moneroo.io" /></Row>
         <Txt size="xs" muted>Vercel, RevenueCat et CinetPay ne sont pas interrogés automatiquement : leurs soldes et revenus se consultent sur leurs tableaux de bord.</Txt>
       </Card>
     </>
@@ -433,9 +435,59 @@ function Audit() {
   );
 }
 
+const SUB_STATUS: Record<string, string> = { active: 'Actif', trialing: 'Essai gratuit', grace: 'Impayé (relance)', expired: 'Expiré', canceled: 'Résilié' };
+const PROVIDER: Record<string, string> = { stripe: 'Carte / PayPal (Stripe)', moneroo: 'Mobile Money (Moneroo)', cinetpay: 'Mobile Money (CinetPay)', revenuecat: 'App Store / Google Play', notchpay: 'NotchPay', flutterwave: 'Flutterwave' };
+function Subscriptions() {
+  const th = useTheme();
+  const [showAll, setShowAll] = useState(false);
+  const q = useQuery({ queryKey: ['admin', 'subscriptions'], queryFn: () => api.admin<{ summary: any; items: any[]; granted: any[] }>('subscriptions') });
+  if (q.isLoading) return <Loading />;
+  if (q.error) return <ErrorBox message={String((q.error as Error).message)} onRetry={() => q.refetch()} />;
+  const { summary: s, items = [], granted = [] } = q.data ?? ({} as any);
+  const shown = showAll ? items : items.filter((i: any) => i.status !== 'expired');
+  return (
+    <>
+      <Card title="Souscriptions" right={<Pill label="↻" onPress={() => q.refetch()} />}>
+        <KV label="Abonnés payants actifs" value={String(s.actifs)} />
+        <KV label="En essai gratuit (7 jours)" value={String(s.essais)} />
+        <KV label="Impayés en relance" value={String(s.impayes)} />
+        <KV label="Résiliés (actifs jusqu’à fin de période)" value={String(s.resiliesFinPeriode)} />
+        <KV label="Expirés" value={String(s.expires)} />
+        <KV label="Comptes Premium au total" value={String(s.premiumTotal)} />
+        <KV label="Premium offert / à vie (sans paiement)" value={String(s.offerts)} />
+        {Object.entries(s.parFournisseur ?? {}).map(([k, v]) => <KV key={k} label={`· ${PROVIDER[k] ?? k}`} value={String(v)} />)}
+      </Card>
+      <Card title="Gestion" >
+        <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Abonnements Stripe</Txt><LinkBtn label="Ouvrir" url="https://dashboard.stripe.com/subscriptions" /></Row>
+        <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Clients et factures Stripe</Txt><LinkBtn label="Ouvrir" url="https://dashboard.stripe.com/customers" /></Row>
+        <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Paiements et remboursements</Txt><LinkBtn label="Ouvrir" url="https://dashboard.stripe.com/payments" /></Row>
+        <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Mobile Money (Moneroo)</Txt><LinkBtn label="Ouvrir" url="https://app.moneroo.io" /></Row>
+        <Txt size="xs" muted>Remboursement, résiliation ou changement de formule d’un client : depuis Stripe (le statut Premium se met à jour tout seul ici). Pour offrir Premium sans paiement : onglet Utilisateurs.</Txt>
+      </Card>
+      <Card title={`Détail (${shown.length})`} right={<Pill label={showAll ? 'Masquer expirés' : 'Voir expirés'} onPress={() => setShowAll(!showAll)} />}>
+        {shown.length === 0 ? <Txt size="sm" muted>Aucune souscription pour le moment.</Txt> : shown.map((i: any) => (
+          <View key={i.id} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: th.grid }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Txt size="sm" weight="700">{i.email}</Txt>
+              <Pill label={SUB_STATUS[i.status] ?? i.status} bg={i.status === 'active' || i.status === 'trialing' ? th.up : i.status === 'grace' ? th.warn : th.cardAlt} color="#0B0F1E" />
+            </Row>
+            <Txt size="xs" muted>{PROVIDER[i.provider] ?? i.provider} · {SUB_STATUS[i.status] ?? i.status}{i.cancelAtPeriodEnd ? ' · résiliation programmée' : ''} · {/yearly|year/.test(i.product ?? '') ? 'Annuel' : 'Mensuel'}{i.amount != null ? ` · ${fmtNum(i.amount, 'fr', i.currency === 'XOF' || i.currency === 'XAF' ? 0 : 2)} ${i.currency ?? ''}` : ''}</Txt>
+            <Txt size="xs" muted>{i.status === 'trialing' ? 'Fin d’essai' : i.cancelAtPeriodEnd || i.status === 'expired' ? 'Fin d’accès' : 'Prochaine échéance'} : {i.until ? fmtDate(i.until, 'fr') : '—'} · mis à jour {dt(i.updated)}</Txt>
+            {i.provider === 'stripe' && i.customer ? <LinkBtn label="Fiche client Stripe" url={`https://dashboard.stripe.com/customers/${i.customer}`} /> : null}
+          </View>
+        ))}
+      </Card>
+      <Card title={`Premium sans paiement (${granted.length})`}>
+        {granted.map((g: any) => <KV key={g.email} label={`${g.email}${g.admin ? ' (admin)' : ''}`} value={g.lifetime ? 'À vie' : `jusqu’au ${fmtDate(g.until, 'fr')}`} />)}
+      </Card>
+    </>
+  );
+}
+
 // ------------------------------------------------------------------------------------------- screen
 export default function AdminScreen() {
-  const [tab, setTab] = useState<Tab>('overview');
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(TABS.some(([k]) => k === tabParam) ? (tabParam as Tab) : 'overview');
   const allowed = useQuery({ queryKey: ['is-admin-screen'], queryFn: api.isAdmin });
   return (
     <Screen edges={[]}>
@@ -446,7 +498,7 @@ export default function AdminScreen() {
       ) : (
         <>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>{TABS.map(([k, l]) => <Pill key={k} label={l} active={tab === k} onPress={() => setTab(k)} />)}</Row>
-          {tab === 'overview' ? <Overview /> : tab === 'services' ? <Services /> : tab === 'jobs' ? <Jobs /> : tab === 'anomalies' ? <Anomalies /> : tab === 'users' ? <Users />
+          {tab === 'overview' ? <Overview /> : tab === 'subscriptions' ? <Subscriptions /> : tab === 'services' ? <Services /> : tab === 'jobs' ? <Jobs /> : tab === 'anomalies' ? <Anomalies /> : tab === 'users' ? <Users />
             : tab === 'assets' ? <Assets /> : tab === 'actions' ? <Actions /> : tab === 'analysts' ? <Analysts /> : <Audit />}
         </>
       )}

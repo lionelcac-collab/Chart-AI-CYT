@@ -34,6 +34,46 @@ Deno.serve(handler(async (req) => {
       try { return json(await paymentMethodsStatus(stripe(), !!body.enable)); }
       catch (e) { return json({ error: (e as Error).message }, 400); }
     }
+    // Subscriptions overview: every provider (Stripe, Mobile Money, stores), with subscriber e-mail, plus Premium granted without payment.
+    case 'subscriptions': {
+      const { data: subs } = await db.from('subscriptions').select('id, user_id, provider, provider_ref, product_id, status, current_period_end, updated_at, raw')
+        .order('updated_at', { ascending: false }).limit(500);
+      const { data: prem } = await db.from('profiles').select('id, plan, premium_until, trial_used').eq('plan', 'premium');
+      const ids = [...new Set([...(subs ?? []).map((x) => x.user_id), ...(prem ?? []).map((x) => x.id)])];
+      const emails = new Map<string, string>();
+      for (let page = 1; page <= 10; page++) {
+        const { data: list } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+        for (const u of list?.users ?? []) if (ids.includes(u.id)) emails.set(u.id, u.email ?? '');
+        if (!list || list.users.length < 1000) break;
+      }
+      const { data: admins } = await db.from('admins').select('user_id');
+      const adminSet = new Set((admins ?? []).map((a) => a.user_id));
+      const now = Date.now();
+      const items = (subs ?? []).map((x) => {
+        const r = (x.raw ?? {}) as Record<string, any>;
+        const item = r.items?.data?.[0];
+        const amount = item?.price?.currency_options?.[r.currency]?.unit_amount ?? item?.price?.unit_amount ?? r.amount ?? null;
+        const cur = String(r.currency ?? item?.price?.currency ?? r.currency_code ?? '').toUpperCase() || null;
+        return {
+          id: x.id, email: emails.get(x.user_id) ?? x.user_id, provider: x.provider, ref: x.provider_ref, product: x.product_id, status: x.status,
+          until: x.current_period_end, updated: x.updated_at, cancelAtPeriodEnd: !!r.cancel_at_period_end,
+          amount: amount == null ? null : (['XOF', 'XAF'].includes(cur ?? '') || x.provider !== 'stripe' ? amount : amount / 100), currency: cur,
+          customer: typeof r.customer === 'string' ? r.customer : null,
+        };
+      });
+      const withSub = new Set((subs ?? []).filter((x) => ['active', 'trialing', 'grace'].includes(x.status)).map((x) => x.user_id));
+      const granted = (prem ?? []).filter((p) => !withSub.has(p.id)).map((p) => ({
+        email: emails.get(p.id) ?? p.id, until: p.premium_until, admin: adminSet.has(p.id), lifetime: !p.premium_until,
+      }));
+      const live = items.filter((i) => ['active', 'trialing', 'grace'].includes(i.status) && (!i.until || new Date(i.until).getTime() > now));
+      const summary = {
+        actifs: live.filter((i) => i.status === 'active').length, essais: live.filter((i) => i.status === 'trialing').length,
+        impayes: live.filter((i) => i.status === 'grace').length, resiliesFinPeriode: live.filter((i) => i.cancelAtPeriodEnd).length,
+        expires: items.filter((i) => i.status === 'expired').length, premiumTotal: (prem ?? []).length, offerts: granted.length,
+        parFournisseur: live.reduce((a: Record<string, number>, i) => { a[i.provider] = (a[i.provider] ?? 0) + 1; return a; }, {}),
+      };
+      return json({ summary, items, granted });
+    }
     case 'test_email': {
       if (!user.email) return json({ error: 'pas d’adresse e-mail' }, 400);
       const r = await sendEmail({ email: user.email }, 'Test d’envoi Chart-BoursafrikIA',
@@ -153,7 +193,8 @@ Deno.serve(handler(async (req) => {
         payments: {
           revenuecat: { configured: !!(Deno.env.get('REVENUECAT_WEBHOOK_AUTH') || Deno.env.get('REVENUECAT_API_KEY')) },
           cinetpay: { configured: !!(Deno.env.get('CINETPAY_APIKEY') || Deno.env.get('CINETPAY_API_KEY')) },
-          moneroo: { configured: !!Deno.env.get('MONEROO_SECRET_KEY'), webhookSigned: !!Deno.env.get('MONEROO_WEBHOOK_SECRET') },
+          moneroo: { configured: !!Deno.env.get('MONEROO_SECRET_KEY'), webhookSigned: !!Deno.env.get('MONEROO_WEBHOOK_SECRET'), live: !!Deno.env.get('MONEROO_SECRET_KEY') && !(Deno.env.get('MONEROO_SECRET_KEY') ?? '').includes('sandbox') },
+          stripe: { configured: !!Deno.env.get('STRIPE_SECRET_KEY'), webhookSigned: !!Deno.env.get('STRIPE_WEBHOOK_SECRET'), live: (Deno.env.get('STRIPE_SECRET_KEY') ?? '').startsWith('sk_live_') },
         },
       });
     }

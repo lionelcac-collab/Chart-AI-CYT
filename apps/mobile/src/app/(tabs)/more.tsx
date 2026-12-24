@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Alert, Platform, TextInput } from 'react-native';
+import { Alert, Platform, TextInput, View } from 'react-native';
 import { useState } from 'react';
 import { Pressable } from 'react-native';
 import { APP_NAME } from '@chart-boursafrikia/core';
@@ -36,6 +36,13 @@ export default function More() {
   const stripeSub = useQuery({ queryKey: ['stripe-sub', user.data?.id], queryFn: stripeStatus, enabled: supportsStripe && !!user.data, staleTime: 5 * 60_000 });
   const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
   const fmtAmount = (v: number, c: string) => `${new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: c === 'XOF' || c === 'XAF' ? 0 : 2 }).format(v)} ${c === 'XOF' || c === 'XAF' ? 'FCFA' : c}`;
+  const myPlan = useQuery({
+    queryKey: ['my-plan', user.data?.id], enabled: !!user.data && !!supabase, staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase!.from('profiles').select('plan, premium_until').eq('id', user.data!.id).maybeSingle();
+      return { plan: (data?.plan ?? 'free') as string, until: (data?.premium_until ?? null) as string | null };
+    },
+  });
   const [portalBusy, setPortalBusy] = useState(false);
   const openPortal = async () => {
     setPortalBusy(true);
@@ -80,14 +87,32 @@ export default function More() {
           {user.data ? (
             <>
               <Txt size="sm" muted>{user.data.email}{isAdmin.data ? (lang === 'fr' ? ' · Super administrateur' : ' · Super admin') : ''}</Txt>
-              {stripeSub.data ? (
-                <Txt size="sm">{stripeSub.data.cancelAtPeriodEnd || !stripeSub.data.nextDate
-                  ? (lang === 'fr' ? `Abonnement résilié : accès Premium jusqu’au ${fmtDate(stripeSub.data.periodEnd)}.` : `Subscription cancelled: Premium until ${fmtDate(stripeSub.data.periodEnd)}.`)
-                  : (lang === 'fr'
-                    ? `${stripeSub.data.status === 'trialing' ? 'Essai gratuit en cours. ' : ''}Prochain prélèvement : ${stripeSub.data.nextAmount != null ? fmtAmount(stripeSub.data.nextAmount, stripeSub.data.currency) + ' le ' : 'le '}${fmtDate(stripeSub.data.nextDate)}.`
-                    : `${stripeSub.data.status === 'trialing' ? 'Free trial in progress. ' : ''}Next charge: ${stripeSub.data.nextAmount != null ? fmtAmount(stripeSub.data.nextAmount, stripeSub.data.currency) + ' on ' : ''}${fmtDate(stripeSub.data.nextDate)}.`)}</Txt>
-              ) : null}
-              {stripeSub.data ? <Item label={lang === 'fr' ? '💳 Gérer mon abonnement et mes factures' : '💳 Manage my subscription and invoices'} badge={portalBusy ? '…' : undefined} onPress={openPortal} /> : null}
+              {/* My subscription: shown to every signed-in user, admin included */}
+              <View style={{ backgroundColor: th.cardAlt, borderRadius: 10, padding: space.md, gap: 4, marginTop: space.sm }}>
+                <Txt size="sm" weight="700">{lang === 'fr' ? 'Mon abonnement' : 'My subscription'}</Txt>
+                {stripeSub.data ? (
+                  <>
+                    <Txt size="sm">{lang === 'fr' ? `Premium ${stripeSub.data.interval === 'year' ? 'annuel' : 'mensuel'} · carte / PayPal${stripeSub.data.status === 'trialing' ? ' · essai gratuit en cours' : ''}` : `Premium ${stripeSub.data.interval === 'year' ? 'yearly' : 'monthly'} · card / PayPal${stripeSub.data.status === 'trialing' ? ' · free trial' : ''}`}</Txt>
+                    <Txt size="sm" muted>{stripeSub.data.cancelAtPeriodEnd || !stripeSub.data.nextDate
+                      ? (lang === 'fr' ? `Résilié : accès Premium jusqu’au ${fmtDate(stripeSub.data.periodEnd)}.` : `Cancelled: Premium until ${fmtDate(stripeSub.data.periodEnd)}.`)
+                      : (lang === 'fr'
+                        ? `Prochain prélèvement : ${stripeSub.data.nextAmount != null ? fmtAmount(stripeSub.data.nextAmount, stripeSub.data.currency) + ' le ' : 'le '}${fmtDate(stripeSub.data.nextDate)}.`
+                        : `Next charge: ${stripeSub.data.nextAmount != null ? fmtAmount(stripeSub.data.nextAmount, stripeSub.data.currency) + ' on ' : ''}${fmtDate(stripeSub.data.nextDate)}.`)}</Txt>
+                    <Item label={lang === 'fr' ? '💳 Gérer mon abonnement et mes factures' : '💳 Manage my subscription and invoices'} badge={portalBusy ? '…' : undefined} onPress={openPortal} />
+                  </>
+                ) : myPlan.data?.plan === 'premium' ? (
+                  <Txt size="sm">{myPlan.data.until
+                    ? (lang === 'fr' ? `Premium actif jusqu’au ${fmtDate(myPlan.data.until)} · sans renouvellement automatique.` : `Premium until ${fmtDate(myPlan.data.until)} · no auto-renewal.`)
+                    : isAdmin.data ? (lang === 'fr' ? 'Premium à vie · accès administrateur, aucun prélèvement.' : 'Lifetime Premium · admin access, no charge.')
+                    : (lang === 'fr' ? 'Premium à vie · aucun prélèvement.' : 'Lifetime Premium · no charge.')}</Txt>
+                ) : (
+                  <>
+                    <Txt size="sm" muted>{lang === 'fr' ? 'Formule gratuite · aucun abonnement en cours.' : 'Free plan · no active subscription.'}</Txt>
+                    <Item label={lang === 'fr' ? '✦ Voir les offres Premium' : '✦ See Premium offers'} onPress={() => router.push('/premium')} />
+                  </>
+                )}
+                {isAdmin.data ? <Item label={lang === 'fr' ? '📊 Gestion des abonnements et souscriptions (admin)' : '📊 Subscriptions management (admin)'} onPress={() => router.push({ pathname: '/admin', params: { tab: 'subscriptions' } })} /> : null}
+              </View>
               <TextInput value={newPw} onChangeText={setNewPw} secureTextEntry autoComplete="new-password" placeholder={lang === 'fr' ? 'Nouveau mot de passe (10 caractères min.)' : 'New password (min. 10 characters)'} placeholderTextColor={th.textMuted}
                 accessibilityLabel={lang === 'fr' ? 'Nouveau mot de passe' : 'New password'}
                 style={{ backgroundColor: th.cardAlt, color: th.text, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: th.border }} />
