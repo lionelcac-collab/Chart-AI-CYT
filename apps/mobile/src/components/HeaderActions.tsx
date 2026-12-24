@@ -10,6 +10,7 @@ import { useT } from '../i18n';
 import { fmtShortDate, openManageSubscription, useSubscription } from '../lib/subscription';
 import { supabase } from '../lib/supabase';
 import { useSettings } from '../settings';
+import { CHECKOUT_FLAG } from '../lib/purchases';
 import { radius, space, useTheme } from '../theme';
 
 const H = 36;
@@ -249,4 +250,57 @@ export function AccountMenu() {
       </Modal>
     </>
   );
+}
+
+/**
+ * Back from a Stripe payment (the payment page is on stripe.com): the plan is refreshed when the user returns,
+ * and « Bienvenue dans Premium » is shown once Premium is active (granted by the webhook, usually within seconds).
+ */
+export function PremiumWelcome() {
+  const th = useTheme();
+  const { lang } = useT();
+  const qc = useQueryClient();
+  const { plan, setPlan } = useSettings();
+  const [show, setShow] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let tries = 0;
+    const started = () => { try { return Number(window.localStorage.getItem(CHECKOUT_FLAG) ?? 0); } catch { return 0; } };
+    const check = async () => {
+      const t0 = started();
+      if (!t0 || Date.now() - t0 > 6 * 3600_000) { setWaiting(false); return; }
+      const p = await api.plan().catch(() => 'free' as const);
+      if (p === 'premium') {
+        try { window.localStorage.removeItem(CHECKOUT_FLAG); } catch { /* ignore */ }
+        setPlan('premium'); setWaiting(false); setShow(true);
+        qc.invalidateQueries();
+        return;
+      }
+      // Payment page left without paying, or webhook not received yet: check a few more times.
+      if (++tries < 24) { setWaiting(document.visibilityState === 'visible'); timer = setTimeout(check, 5000); } else setWaiting(false);
+    };
+    const onVis = () => { if (document.visibilityState === 'visible') { tries = 0; if (timer) clearTimeout(timer); void check(); } };
+    void check();
+    document.addEventListener('visibilitychange', onVis);
+    return () => { if (timer) clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
+  }, []);
+  const fr = lang === 'fr';
+  if (show) {
+    return (
+      <View accessibilityRole="alert" style={{ backgroundColor: th.gold, paddingVertical: 10, paddingHorizontal: space.md, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Text style={{ color: th.goldText, fontWeight: '800', fontSize: 14, flex: 1, textAlign: 'center' }}>✦ {fr ? 'Bienvenue dans Premium ! Toutes les fonctionnalités sont débloquées.' : 'Welcome to Premium! Every feature is unlocked.'}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={fr ? 'Fermer' : 'Close'} onPress={() => setShow(false)} hitSlop={8}><Text style={{ color: th.goldText, fontSize: 16, fontWeight: '800' }}>✕</Text></Pressable>
+      </View>
+    );
+  }
+  if (waiting && plan !== 'premium') {
+    return (
+      <View style={{ backgroundColor: th.cardAlt, paddingVertical: 6, paddingHorizontal: space.md }}>
+        <Text style={{ color: th.text, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>{fr ? 'Vérification de votre paiement Stripe…' : 'Checking your Stripe payment…'}</Text>
+      </View>
+    );
+  }
+  return null;
 }

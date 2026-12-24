@@ -50,10 +50,12 @@ export async function verifyWebPayment(_paymentId: string): Promise<{ ok: boolea
 // Stripe Checkout is web-only (store rules forbid steering to external payment inside the apps).
 export const STRIPE_PORTAL_URL = '';
 export const supportsStripe = false;
-export async function stripeCheckout(_plan: 'monthly' | 'yearly', _currency: string): Promise<void> { throw new Error('WEB_ONLY'); }
+export async function stripeCheckout(_plan: 'monthly' | 'yearly', _currency?: string): Promise<void> { throw new Error('WEB_ONLY'); }
+export const TRIAL_ENABLED = false;
+export const CHECKOUT_FLAG = 'cbia_checkout_started';
 export type StripeSubscription = { status: string; currency: string; cancelAtPeriodEnd: boolean; periodEnd: string | null; nextAmount: number | null; nextDate: string | null; interval: string | null };
 export async function stripeStatus(): Promise<StripeSubscription | null> { return null; }
-export async function trialAvailable(): Promise<boolean> { return true; }
+export async function trialAvailable(): Promise<boolean> { return TRIAL_ENABLED; }
 export type MobileMoney = { mobileMoney: boolean; test?: boolean; countries?: { code: string; fr: string; en: string; currency: string; operators: { code: string; name: string; logo: string | null }[] }[] };
 export async function mobileMoneyAvailable(): Promise<MobileMoney> { return { mobileMoney: false }; }
 export async function stripePortal(_opts?: { returnUrl?: boolean }): Promise<string> { throw new Error('WEB_ONLY'); }

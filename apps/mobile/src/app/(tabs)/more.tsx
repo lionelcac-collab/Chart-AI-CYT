@@ -10,6 +10,7 @@ import { SNAPSHOT } from '../../lib/snapshot';
 import { DEMO_MODE, supabase, currentUser } from '../../lib/supabase';
 import { usePremiumBadge } from '../../components/UpgradePrompt';
 import { openManageSubscription, useSubscription } from '../../lib/subscription';
+import { monthlyPriceLabel } from '../../lib/region';
 import { useSettings } from '../../settings';
 import { space, useTheme } from '../../theme';
 
@@ -73,7 +74,7 @@ export default function More() {
             ? (lang === 'fr' ? `Accès Premium jusqu’au ${fmtDate(sub.until)} · sans renouvellement automatique.` : `Premium until ${fmtDate(sub.until)} · no auto-renewal.`)
             : (lang === 'fr' ? 'Sans date de fin · aucun prélèvement.' : 'No end date · no charge.')}</Txt>
         ) : (
-          <Txt size="sm" muted>{lang === 'fr' ? 'Cours en séance, analyses IA illimitées, prévisions, consensus complet, alertes illimitées. Essai gratuit de 7 jours.' : 'Intraday prices, unlimited AI, forecasts, full consensus, unlimited alerts. 7-day free trial.'}</Txt>
+          <Txt size="sm" muted>{lang === 'fr' ? `Cours en séance, analyses IA illimitées, prévisions, consensus complet, alertes illimitées. Dès ${monthlyPriceLabel('fr')} par mois, sans engagement.` : `Intraday prices, unlimited AI, forecasts, full consensus, unlimited alerts. From ${monthlyPriceLabel('en')} a month, no commitment.`}</Txt>
         )}
         {!sub.premium ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/premium')} style={({ pressed }) => ({ height: 44, borderRadius: 12, backgroundColor: th.gold, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>

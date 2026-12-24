@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Linking } from 'react-native';
 import { useT } from '../i18n';
 import { useSettings } from '../settings';
-import { STRIPE_PORTAL_URL, stripePortal, stripeStatus, supportsStripe } from './purchases';
+import { STRIPE_PORTAL_URL, stripeStatus, supportsStripe } from './purchases';
 import { currentUser, supabase } from './supabase';
 
 export function useSubscription() {
@@ -38,16 +38,9 @@ export const fmtLongDate = (iso: string | null | undefined, lang: string) =>
   iso ? new Date(iso).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 export const fmtShortDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('fr-FR') : '');
 
-/**
- * « Gérer mon abonnement »: opens the Stripe customer portal in a new tab.
- * Stripe subscriber → a direct portal session (no e-mail login step); otherwise the portal login page with the e-mail prefilled.
- */
-export async function openManageSubscription(email: string | null, hasStripeSub: boolean) {
-  const loginUrl = `${STRIPE_PORTAL_URL}${email ? `?prefilled_email=${encodeURIComponent(email)}` : ''}`;
-  if (typeof window === 'undefined' || !window.open) { await Linking.openURL(loginUrl); return; }
-  // The tab is opened synchronously (inside the click) so browsers do not block it, then pointed at the portal.
-  const tab = window.open('about:blank', '_blank');
-  let url = loginUrl;
-  if (hasStripeSub) { try { url = await stripePortal({ returnUrl: true }); } catch { url = loginUrl; } }
-  if (tab) { try { tab.opener = null; } catch { /* ignore */ } tab.location.href = url; } else window.location.assign(url);
+/** « Gérer mon abonnement »: Stripe customer portal of the Chart-BoursafrikIA account, in a new tab, e-mail prefilled. */
+export async function openManageSubscription(email: string | null, _hasStripeSub?: boolean) {
+  const url = `${STRIPE_PORTAL_URL}${email ? `?prefilled_email=${encodeURIComponent(email)}` : ''}`;
+  if (typeof window !== 'undefined' && window.open) { window.open(url, '_blank', 'noopener'); return; }
+  await Linking.openURL(url);
 }

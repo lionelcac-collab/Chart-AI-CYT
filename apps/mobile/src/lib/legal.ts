@@ -33,12 +33,12 @@ export const LEGAL: Record<'disclaimer' | 'privacy' | 'terms' | 'sources', { fr:
   },
   terms: {
     fr: { title: 'Conditions d’utilisation', sections: [
-      { h: 'Service', p: 'Accès gratuit limité et abonnement Premium mensuel ou annuel avec essai gratuit de 7 jours. Renouvellement automatique sauf résiliation au moins 24 h avant l’échéance, depuis le compte Apple/Google ou l’espace web.' },
+      { h: 'Service', p: 'Accès gratuit limité et abonnement Premium mensuel ou annuel. Renouvellement automatique sauf résiliation au moins 24 h avant l’échéance, depuis le compte Apple/Google ou l’espace web.' },
       { h: 'Usage des données', p: 'Les données de marché sont fournies pour un usage personnel dans l’application. Toute extraction, revente ou redistribution des données brutes est interdite.' },
       { h: 'Responsabilité', p: 'Chart-BoursafrikIA ne saurait être tenu responsable des décisions d’investissement prises sur la base des informations affichées.' },
     ] },
     en: { title: 'Terms of use', sections: [
-      { h: 'Service', p: 'Limited free access and a monthly or yearly Premium subscription with a 7-day free trial. Auto-renews unless cancelled at least 24h before renewal, from the Apple/Google account or web account.' },
+      { h: 'Service', p: 'Limited free access and a monthly or yearly Premium subscription. Auto-renews unless cancelled at least 24h before renewal, from the Apple/Google account or web account.' },
       { h: 'Data use', p: 'Market data is provided for personal use within the app. Extraction, resale or redistribution of raw data is prohibited.' },
       { h: 'Liability', p: 'Chart-BoursafrikIA is not liable for investment decisions made based on the information displayed.' },
     ] },

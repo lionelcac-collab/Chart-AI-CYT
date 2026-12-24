@@ -40,9 +40,9 @@ const fr = {
   disclaimer: 'Estimations statistiques, pas une garantie ni un conseil en investissement.',
   assistant: { title: 'Assistant IA', placeholder: 'Posez une question sur un titre, un secteur, un marché…', send: 'Envoyer', chart: 'Analyser une capture de graphique', chartPremium: 'L’analyse de graphique par image est réservée au Premium.', intro: 'Je réponds à partir des données de Chart-BoursafrikIA, en citant la date et la source de chaque chiffre. Je ne donne pas de conseil personnalisé.' },
   premium: {
-    title: 'Chart-BoursafrikIA Premium', subtitle: 'L’analyse complète des marchés africains', trial: 'Essai gratuit de 7 jours', monthly: 'Mensuel', yearly: 'Annuel', save: '2 mois offerts',
+    title: 'Chart-BoursafrikIA Premium', subtitle: 'L’analyse complète des marchés africains', trial: 'Sans engagement', monthly: 'Mensuel', yearly: 'Annuel', save: '2 mois offerts',
     features: ['Cours différés en séance', 'Consensus complet : scénarios, probabilités, invalidation', 'Analyses IA illimitées', 'Analyse de graphiques par image', 'Screener avancé', 'Alertes illimitées', 'Rapports PDF', 'Accès anticipé aux analyses d’IPO', 'Sans publicité'],
-    cta: 'Commencer l’essai gratuit', restore: 'Restaurer mes achats', web: 'Paiement par Mobile Money ou carte',
+    cta: 'Passer à Premium', restore: 'Restaurer mes achats', web: 'Paiement par Mobile Money ou carte',
     legal: 'Abonnement renouvelé automatiquement sauf résiliation au moins 24 h avant la fin de la période. Gérez-le dans les réglages de votre compte Apple / Google.',
   },
   more: { settings: 'Réglages', language: 'Langue', theme: 'Thème', themes: { system: 'Système', dark: 'Sombre', light: 'Clair' }, currency: 'Devise d’affichage', local: 'Devise locale', portfolio: 'Portefeuille virtuel', forecasts: '🔮 Prévisions (Premium)', calendar: 'Calendrier', ipo: 'IPO & emprunts à venir', reports: 'Rapports', trackRecord: 'Transparence du modèle', legal: 'Mentions légales', privacy: 'Confidentialité', terms: 'Conditions d’utilisation', sources: 'Sources des données', account: 'Compte', signIn: 'Se connecter', signOut: 'Se déconnecter' },
@@ -90,9 +90,9 @@ const en: typeof fr = {
   disclaimer: 'Statistical estimates, not a guarantee nor investment advice.',
   assistant: { title: 'AI Assistant', placeholder: 'Ask about a stock, a sector, a market…', send: 'Send', chart: 'Analyse a chart screenshot', chartPremium: 'Chart image analysis is a Premium feature.', intro: 'I answer from Chart-BoursafrikIA’s data, citing the date and source of every figure. I do not give personalised advice.' },
   premium: {
-    title: 'Chart-BoursafrikIA Premium', subtitle: 'Complete analysis of African markets', trial: '7-day free trial', monthly: 'Monthly', yearly: 'Yearly', save: '2 months free',
+    title: 'Chart-BoursafrikIA Premium', subtitle: 'Complete analysis of African markets', trial: 'No commitment', monthly: 'Monthly', yearly: 'Yearly', save: '2 months free',
     features: ['Delayed intraday prices', 'Full consensus: scenarios, probabilities, invalidation', 'Unlimited AI analyses', 'Chart image analysis', 'Advanced screener', 'Unlimited alerts', 'PDF reports', 'Early access to IPO analyses', 'No ads'],
-    cta: 'Start free trial', restore: 'Restore purchases', web: 'Pay with Mobile Money or card',
+    cta: 'Go Premium', restore: 'Restore purchases', web: 'Pay with Mobile Money or card',
     legal: 'Auto-renews unless cancelled at least 24h before the end of the period. Manage it in your Apple / Google account settings.',
   },
   more: { settings: 'Settings', language: 'Language', theme: 'Theme', themes: { system: 'System', dark: 'Dark', light: 'Light' }, currency: 'Display currency', local: 'Local currency', portfolio: 'Virtual portfolio', forecasts: '🔮 Forecasts (Premium)', calendar: 'Calendar', ipo: 'Upcoming IPOs & bonds', reports: 'Reports', trackRecord: 'Model transparency', legal: 'Legal notice', privacy: 'Privacy', terms: 'Terms of use', sources: 'Data sources', account: 'Account', signIn: 'Sign in', signOut: 'Sign out' },

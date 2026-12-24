@@ -28,6 +28,7 @@ done
 cat > "$OUT/vercel.json" <<'JSON'
 {
   "rewrites": [
+    { "source": "/api/stripe/webhook", "destination": "https://kpevjemvmsdqqpyaizns.supabase.co/functions/v1/stripe-webhook" },
     { "source": "/api/stripe-webhook", "destination": "https://kpevjemvmsdqqpyaizns.supabase.co/functions/v1/stripe-webhook" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],

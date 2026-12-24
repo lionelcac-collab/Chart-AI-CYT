@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { ENTITLEMENTS, TRIAL_DAYS } from '@chart-boursafrikia/core';
+import { ENTITLEMENTS } from '@chart-boursafrikia/core';
 import { Button, Card, Screen, Txt } from '../components/ui';
 import { useT } from '../i18n';
 import { space, useTheme } from '../theme';
@@ -18,7 +18,7 @@ export default function Aide() {
   const faq: [string, string][] = fr ? [
     ['Faut-il un compte ?', `Non pour découvrir : marchés, cours, graphiques sur 6 mois, screener, fiches société et actualités sont libres. Le compte gratuit (sans carte) ajoute ${f.aiAnalysesPerDay} analyses IA par jour, l’assistant IA, la liste de suivi, ${f.alerts} alertes, le panier, le portefeuille, le consensus et l’historique sur 3 ans.`],
     ['Que donne Premium ?', 'Cours en séance (différés), analyses IA et alertes illimitées, analyse de graphiques par image, consensus complet avec scénarios, prévisions et classement, screener avancé, rapports PDF, accès anticipé aux analyses d’IPO, sans publicité.'],
-    ['Combien ça coûte ?', `4,99 € par mois ou 49,99 € par an (2 mois offerts), soit 2 500 / 25 000 FCFA ou 4 500 / 45 000 NGN. Essai gratuit de ${TRIAL_DAYS} jours par carte bancaire ou PayPal.`],
+    ['Combien ça coûte ?', `4,99 € par mois ou 49,99 € par an (2 mois offerts), soit 2 500 / 25 000 FCFA ou 4 500 / 45 000 NGN. Paiement par carte bancaire, PayPal, Apple Pay ou Google Pay ; résiliable à tout moment.`],
     ['Comment résilier ?', 'Menu Plus → « Mon abonnement » → « Gérer mon abonnement » : factures, changement de carte et résiliation en un clic. L’accès reste actif jusqu’à la fin de la période payée. Un paiement Mobile Money n’est jamais renouvelé automatiquement.'],
     ['Quels moyens de paiement ?', 'Carte bancaire (Visa, Mastercard, CB), PayPal, Apple Pay et Google Pay. Le Mobile Money (Orange Money, MTN, Wave, Moov…) s’affiche dans les pays où il est disponible.'],
     ['J’ai oublié mon mot de passe', 'Sur l’écran de connexion, touchez « Mot de passe oublié ? » : vous recevez un code par e-mail puis vous choisissez un nouveau mot de passe.'],
@@ -27,7 +27,7 @@ export default function Aide() {
   ] : [
     ['Do I need an account?', `Not to explore: markets, prices, 6-month charts, screener, company sheets and news are open. The free account (no card) adds ${f.aiAnalysesPerDay} AI analyses a day, the AI assistant, watchlist, ${f.alerts} alerts, basket, portfolio, consensus and 3-year history.`],
     ['What does Premium include?', 'Intraday (delayed) prices, unlimited AI and alerts, chart image analysis, full consensus with scenarios, forecasts and ranking, advanced screener, PDF reports, early IPO analyses, no ads.'],
-    ['How much is it?', `€4.99 a month or €49.99 a year (2 months free). ${TRIAL_DAYS}-day free trial by card or PayPal.`],
+    ['How much is it?', `€4.99 a month or €49.99 a year (2 months free). Pay by card, PayPal, Apple Pay or Google Pay; cancel anytime.`],
     ['How do I cancel?', 'More → « My subscription » → « Manage my subscription »: invoices, card change and cancellation. Access stays active until the end of the paid period.'],
     ['Payment methods?', 'Card (Visa, Mastercard, CB), PayPal, Apple Pay, Google Pay. Mobile Money where available.'],
     ['I forgot my password', 'On the sign-in screen, tap « Forgot password? »: you get a code by e-mail, then choose a new password.'],

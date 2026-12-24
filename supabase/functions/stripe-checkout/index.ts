@@ -22,10 +22,20 @@ Deno.serve(handler(async (req) => {
   const st = stripe();
 
   if (body.action === 'status') {
-    const { data: row } = await db.from('subscriptions').select('provider_ref').eq('user_id', user.id).eq('provider', 'stripe')
+    const { data: row } = await db.from('subscriptions').select('provider_ref, product_id, status, current_period_end, raw').eq('user_id', user.id).eq('provider', 'stripe')
       .order('updated_at', { ascending: false }).limit(1).maybeSingle();
     if (!row) return json({ subscription: null });
-    const sub = await st.subscriptions.retrieve(row.provider_ref);
+    let sub: Awaited<ReturnType<typeof st.subscriptions.retrieve>>;
+    try { sub = await st.subscriptions.retrieve(row.provider_ref); }
+    catch {
+      // Subscription held by another Stripe account (payment links of the new account): answer from what the webhook stored.
+      const r = (row.raw ?? {}) as { currency?: string; cancel_at_period_end?: boolean };
+      const end = row.current_period_end;
+      const live = ['active', 'trialing', 'grace'].includes(row.status) && !!end && new Date(end) > new Date();
+      return json({ subscription: { status: live ? 'active' : 'canceled', currency: (r.currency ?? 'eur').toUpperCase(), cancelAtPeriodEnd: !!r.cancel_at_period_end,
+        periodEnd: end, nextAmount: null, nextDate: live && !r.cancel_at_period_end ? end : null,
+        interval: String(row.product_id ?? '').endsWith('yearly') ? 'year' : 'month' } });
+    }
     let nextAmount: number | null = null; let nextDate: string | null = null;
     if (!['canceled', 'incomplete_expired'].includes(sub.status) && !sub.cancel_at_period_end) {
       try {

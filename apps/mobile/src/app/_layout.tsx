@@ -1,3 +1,4 @@
+import { PremiumWelcome } from '../components/HeaderActions';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -46,6 +47,7 @@ function Shell() {
     <>
       <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
       {desktop ? <TopNav /> : null}
+      <PremiumWelcome />
       <View style={{ flex: 1 }}>
       <Stack screenOptions={{
         headerStyle: { backgroundColor: t.bg }, headerTintColor: t.text, contentStyle: { backgroundColor: t.bg }, headerShadowVisible: false,

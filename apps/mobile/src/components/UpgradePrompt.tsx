@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useT } from '../i18n';
 import { useSettings } from '../settings';
+import { monthlyPriceLabel } from '../lib/region';
 import { space, useTheme } from '../theme';
 import { Button, Txt } from './ui';
 
@@ -13,7 +14,7 @@ export function UpgradePrompt({ reason, compact, force }: { reason: string; comp
   const { plan } = useSettings();
   if (plan === 'premium' && !force) return null;
   const fr = lang === 'fr';
-  const label = fr ? '✦ Passer à Premium · essai gratuit 7 jours' : '✦ Go Premium · 7-day free trial';
+  const label = fr ? `✦ Passer à Premium · ${monthlyPriceLabel('fr')} / mois` : `✦ Go Premium · ${monthlyPriceLabel('en')} / month`;
   return (
     <View style={{ borderWidth: 1, borderColor: th.accent, backgroundColor: th.cardAlt, borderRadius: 12, padding: compact ? space.sm : space.md, gap: space.sm }}>
       <Txt size="sm">🔒 {reason}</Txt>

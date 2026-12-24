@@ -5,6 +5,7 @@ import { Image, Platform, Pressable, View } from 'react-native';
 import { PRICING } from '@chart-boursafrikia/core';
 import { Button, Card, Pill, Row, Screen, Txt } from '../components/ui';
 import { useIsDesktop } from '../components/Chrome';
+import { detectCountry, detectCurrency } from '../lib/region';
 import { useT } from '../i18n';
 import { api } from '../lib/api';
 import { buy, getPackages, mobileMoneyAvailable, restore, stripeCheckout, supportsInAppPurchases, supportsStripe, trialAvailable, verifyWebPayment, webCheckout, type PurchasesPackage } from '../lib/purchases';
@@ -67,17 +68,19 @@ export default function Premium() {
   const desktop = useIsDesktop();
   const fr = lang === 'fr';
   const [period, setPeriod] = useState<'monthly' | 'yearly'>('yearly');
-  const [currency, setCurrency] = useState<keyof typeof PRICING>('XOF');
+  // Currency from the visitor's country (time zone / device region); a discreet link allows changing it.
+  const [currency, setCurrency] = useState<keyof typeof PRICING>(() => detectCurrency());
+  const [pickCurrency, setPickCurrency] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const { paymentId: paymentParam, paiement, plan: planParam, currency: currencyParam, connecte } = useLocalSearchParams<{ paymentId?: string; paiement?: string; plan?: string; currency?: string; connecte?: string }>();
   // The payment page may append its own parameters to the return address: keep the payment number only.
   const paymentId = paymentParam ? (String(paymentParam).match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/i)?.[0] ?? String(paymentParam)) : undefined;
   const trial = useQuery({ queryKey: ['trial-available'], queryFn: trialAvailable, enabled: supportsStripe });
-  const trialOk = trial.data !== false;
+  const trialOk = trial.data === true;
   const mm = useQuery({ queryKey: ['mobile-money'], queryFn: mobileMoneyAvailable, enabled: supportsStripe, staleTime: 5 * 60_000 });
   const mmOn = !!mm.data?.mobileMoney;
-  const [countryPick, setCountry] = useState<string | null>(null);
+  const [countryPick, setCountry] = useState<string | null>(() => detectCountry());
   const mmCountries = (mm.data?.countries ?? []).filter((c) => c.currency === currency);
   const mmCountry = mmCountries.find((c) => c.code === countryPick) ?? (mmCountries.length === 1 ? mmCountries[0] : undefined);
   const mmListed = !!mm.data?.countries; // pawaPay gives the countries; the older gateways do not
@@ -126,7 +129,10 @@ export default function Premium() {
   const storePkg: PurchasesPackage | undefined = pkgs.data?.find((p) => (period === 'yearly' ? /annual|year/i : /month/i).test(p.identifier));
   const storePrice = (storePkg as { product?: { priceString?: string } } | undefined)?.product?.priceString;
   const p = PRICING[currency];
-  const label = (v: number) => `${new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US').format(v)} ${currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency}`;
+  const label = (v: number) => {
+    const n = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', { minimumFractionDigits: currency === 'EUR' || currency === 'USD' ? 2 : 0, maximumFractionDigits: currency === 'EUR' || currency === 'USD' ? 2 : 0 }).format(v);
+    return currency === 'EUR' ? (lang === 'fr' ? `${n} €` : `€${n}`) : currency === 'USD' ? `$${n}` : `${n} ${currency === 'NGN' ? 'NGN' : 'FCFA'}`;
+  };
 
   async function subscribe() {
     setBusy(true); setMsg(null);
@@ -218,22 +224,27 @@ export default function Premium() {
         })}
       </View>
       {Platform.OS === 'web' ? (
-        <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>
-          <Txt size="xs" muted>{fr ? 'Devise :' : 'Currency:'}</Txt>
-          {(Object.keys(PRICING) as (keyof typeof PRICING)[]).map((c) => <Pill key={c} label={c === 'XOF' || c === 'XAF' ? `${c} · FCFA` : c} active={currency === c} onPress={() => setCurrency(c)} />)}
-        </Row>
+        <View style={{ alignItems: 'center', gap: 6 }}>
+          <Txt size="xs" muted>{fr ? `Prix affichés en ${currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency} selon votre pays · ` : `Prices in ${currency === 'XOF' || currency === 'XAF' ? 'FCFA' : currency} for your country · `}<Txt size="xs" color={th.accent} onPress={() => setPickCurrency(!pickCurrency)}>{fr ? 'changer' : 'change'}</Txt></Txt>
+          {pickCurrency ? (
+            <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>
+              {(Object.keys(PRICING) as (keyof typeof PRICING)[]).map((c) => <Pill key={c} label={c === 'XOF' || c === 'XAF' ? `${c} · FCFA` : c} active={currency === c} onPress={() => { setCurrency(c); setPickCurrency(false); }} />)}
+            </Row>
+          ) : null}
+        </View>
       ) : null}
       {Platform.OS === 'web' ? (
         <>
           <Pressable accessibilityRole="button" accessibilityLabel={trialOk ? (fr ? 'Essayer 7 jours puis s’abonner' : 'Try 7 days, then subscribe') : (fr ? 'S’abonner' : 'Subscribe')} disabled={busy} onPress={subscribe}
             style={({ pressed }) => ({ height: 54, borderRadius: 14, backgroundColor: th.gold, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
             <Txt size="lg" weight="800" color={th.goldText}>{busy ? '…' : trialOk ? (fr ? 'Essayer 7 jours gratuitement' : 'Try 7 days free') : (fr ? `S’abonner · ${label(period === 'yearly' ? p.yearly : p.monthly)}` : `Subscribe · ${label(period === 'yearly' ? p.yearly : p.monthly)}`)}</Txt>
+            {!trialOk ? <Txt size="xs" color={th.goldText}>{fr ? 'Sans engagement · résiliable en 1 clic' : 'No commitment · cancel in 1 click'}</Txt> : null}
             {trialOk ? <Txt size="xs" color={th.goldText}>{fr ? `puis ${label(period === 'yearly' ? p.yearly : p.monthly)} ${period === 'yearly' ? 'par an' : 'par mois'} · résiliable en 1 clic` : `then ${label(period === 'yearly' ? p.yearly : p.monthly)} per ${period === 'yearly' ? 'year' : 'month'} · cancel in 1 click`}</Txt> : null}
           </Pressable>
           <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
             {PAYMENT_LOGOS.map((l) => <Image key={l.name} source={l.src} accessibilityLabel={l.name} style={{ width: 57, height: 36 }} resizeMode="contain" />)}
           </Row>
-          <Txt size="xs" muted style={{ textAlign: 'center' }}>🔒 {lang === 'fr' ? 'Paiement sécurisé – carte bancaire ou PayPal' : 'Secure payment – card or PayPal'}</Txt>
+          <Txt size="xs" muted style={{ textAlign: 'center' }}>🔒 {lang === 'fr' ? 'Paiement sécurisé par Stripe – carte bancaire, PayPal, Apple Pay, Google Pay. Le montant est facturé dans la devise proposée par Stripe pour votre pays.' : 'Secure payment by Stripe – card, PayPal, Apple Pay, Google Pay. Charged in the currency Stripe offers for your country.'}</Txt>
           {mmOn ? <Txt size="xs" muted style={{ textAlign: 'center', marginTop: space.sm }}>{lang === 'fr' ? '— ou —' : '— or —'}</Txt> : null}
           {!mmOn ? null : mmCurrency ? (
             <Card style={{ gap: space.md }}>
@@ -283,8 +294,8 @@ export default function Premium() {
 
       {/* Reassurance */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
-        {(fr ? [['🎁', 'Essai 7 jours', 'Aucun prélèvement avant la fin de l’essai'], ['🔓', 'Sans engagement', 'Résiliation en 1 clic depuis « Mon abonnement »'], ['🔒', 'Paiement sécurisé', 'Carte, PayPal, Apple Pay, Google Pay via Stripe']]
-          : [['🎁', '7-day trial', 'No charge before the trial ends'], ['🔓', 'No commitment', 'Cancel in 1 click from « My subscription »'], ['🔒', 'Secure payment', 'Card, PayPal, Apple Pay, Google Pay via Stripe']]).map(([i, h, d]) => (
+        {(fr ? [['💳', 'Prix clair', 'Le montant affiché est celui prélevé, taxes comprises'], ['🔓', 'Sans engagement', 'Résiliation en 1 clic depuis « Mon abonnement »'], ['🔒', 'Paiement sécurisé', 'Carte, PayPal, Apple Pay, Google Pay via Stripe']]
+          : [['💳', 'Clear price', 'The amount shown is the amount charged, taxes included'], ['🔓', 'No commitment', 'Cancel in 1 click from « My subscription »'], ['🔒', 'Secure payment', 'Card, PayPal, Apple Pay, Google Pay via Stripe']]).map(([i, h, d]) => (
           <View key={h} style={{ flexGrow: 1, flexBasis: desktop ? '30%' : '100%', flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: th.tint, borderRadius: 12, padding: space.md }}>
             <Txt size="lg">{i}</Txt>
             <View style={{ flex: 1 }}><Txt size="sm" weight="800">{h}</Txt><Txt size="xs" muted>{d}</Txt></View>
