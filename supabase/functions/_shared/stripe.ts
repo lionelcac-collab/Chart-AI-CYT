@@ -31,7 +31,7 @@ const CATALOG = {
   monthly: { interval: 'month' as const, eur: 499, usd: 499, xof: 2500, xaf: 2500, ngn: 450000 },
   yearly: { interval: 'year' as const, eur: 4999, usd: 4999, xof: 25000, xaf: 25000, ngn: 4500000 },
 };
-export const WEBHOOK_URL = 'https://chart-boursafrikia.com/api/stripe-webhook';
+export const WEBHOOK_URL = 'https://chart-boursafrikia.com/api/stripe/webhook';
 export const WEBHOOK_EVENTS = ['checkout.session.completed', 'customer.subscription.updated', 'customer.subscription.deleted'];
 
 /** Idempotent set-up of a Stripe account: product, 2 multi-currency prices (lookup keys), webhook. Returns the webhook secret only when it creates the endpoint. */
