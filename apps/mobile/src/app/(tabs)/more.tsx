@@ -118,7 +118,13 @@ export default function More() {
               <Item label={t.more.signOut} onPress={signOut} />
               <Item label={lang === 'fr' ? 'Supprimer mon compte' : 'Delete my account'} onPress={deleteAccount} />
             </>
-          ) : <Item label={t.more.signIn} onPress={() => router.push('/auth')} />}
+          ) : <>
+            <Txt size="sm" muted>{lang === 'fr' ? 'Compte gratuit, sans carte bancaire : analyses IA, assistant, suivi, alertes, panier et portefeuille.' : 'Free account, no card: AI analyses, assistant, watchlist, alerts, basket and portfolio.'}</Txt>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/auth')} style={({ pressed }) => ({ height: 44, borderRadius: 12, backgroundColor: th.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+              <Txt weight="800" color={th.accentText}>{lang === 'fr' ? 'Créer un compte gratuit' : 'Create a free account'}</Txt>
+            </Pressable>
+            <Item label={lang === 'fr' ? 'J’ai déjà un compte : se connecter' : 'I already have an account: sign in'} onPress={() => router.push({ pathname: '/auth', params: { mode: 'signin' } })} />
+          </>}
         </Card>
       ) : null}
       <Card title={t.more.settings}>
@@ -137,6 +143,7 @@ export default function More() {
         <Item label={t.more.calendar} onPress={() => router.push('/calendrier')} />
         <Item label={t.more.ipo} onPress={() => router.push('/operations')} />
         <Item label={t.more.trackRecord} onPress={() => router.push('/track-record')} />
+        <Item label={lang === 'fr' ? '❓ Aide et contact' : '❓ Help & contact'} onPress={() => router.push('/aide')} />
         <Item label={t.more.sources} onPress={() => router.push('/legal/sources')} />
         <Item label={t.more.legal} onPress={() => router.push('/legal/disclaimer')} />
         <Item label={t.more.privacy} onPress={() => router.push('/legal/privacy')} />

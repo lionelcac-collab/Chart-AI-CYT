@@ -26,3 +26,31 @@ export function SignInPrompt({ reason, compact }: { reason: string; compact?: bo
     </View>
   );
 }
+
+/** Home page, visitors only: what a free account and Premium add, with the two buttons side by side. */
+export function WelcomeVisitor() {
+  const th = useTheme();
+  const { lang } = useT();
+  const signedOut = useSignedOut();
+  if (!signedOut) return null;
+  const fr = lang === 'fr';
+  const blocks: [string, string, string][] = fr
+    ? [['👀', 'Libre', 'Marchés, cours, graphiques 6 mois, screener, actualités'], ['✓', 'Compte gratuit', '3 analyses IA / jour, assistant, suivi, alertes, historique 3 ans'], ['✦', 'Premium', 'Cours en séance, IA illimitée, prévisions, consensus complet']]
+    : [['👀', 'Open', 'Markets, prices, 6-month charts, screener, news'], ['✓', 'Free account', '3 AI analyses / day, assistant, watchlist, alerts, 3-year history'], ['✦', 'Premium', 'Intraday, unlimited AI, forecasts, full consensus']];
+  return (
+    <View style={{ borderWidth: 1, borderColor: th.accent, backgroundColor: th.tint, borderRadius: 16, padding: space.md, gap: space.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {blocks.map(([i, h, d]) => (
+          <View key={h} style={{ flexGrow: 1, flexBasis: 180, backgroundColor: th.card, borderRadius: 12, padding: space.sm, gap: 2 }}>
+            <Txt size="sm" weight="800">{i} {h}</Txt>
+            <Txt size="xs" muted>{d}</Txt>
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <View style={{ flexGrow: 1, flexBasis: 160 }}><Button label={fr ? 'Créer un compte gratuit' : 'Create a free account'} onPress={() => router.push('/auth')} /></View>
+        <View style={{ flexGrow: 1, flexBasis: 160 }}><Button variant="ghost" label={fr ? 'Voir les offres Premium' : 'See Premium offers'} onPress={() => router.push('/premium')} /></View>
+      </View>
+    </View>
+  );
+}

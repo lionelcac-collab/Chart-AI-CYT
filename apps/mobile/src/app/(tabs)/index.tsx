@@ -1,3 +1,4 @@
+import { WelcomeVisitor } from '../../components/SignInPrompt';
 import { useQuery } from '@tanstack/react-query';
 import { Link, router } from 'expo-router';
 import { Fragment, useState } from 'react';
@@ -33,6 +34,7 @@ export default function Dashboard() {
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()} brand={false}>
       <Hero />
+      <WelcomeVisitor />
       <View style={{ flexDirection: desktop ? 'row' : 'column', alignItems: desktop ? 'flex-end' : 'stretch', gap: space.md }}>
         <View style={{ flex: desktop ? 1 : undefined }}>
           <Txt size="xl" weight="800">{t.dashboard.title}</Txt>

@@ -12,6 +12,7 @@ import { CompanyPanel } from '../../components/CompanyPanel';
 import { BasketForm } from '../../components/Basket';
 import { ForecastPanel } from '../../components/Forecasts';
 import { SignInPrompt, useSignedOut } from '../../components/SignInPrompt';
+import { shareAsset } from '../../lib/share';
 import { AlertForm, AlertList } from '../../components/Alerts';
 import { NewsList } from '../../components/NewsList';
 import PriceChart from '../../components/PriceChart';
@@ -55,6 +56,7 @@ export default function AssetScreen() {
   const signedOut = useSignedOut();
   const [rangePick, setRange] = useState<number>(260);
   const [rangeLocked, setRangeLocked] = useState(false);
+  const [shared, setShared] = useState<'shared' | 'copied' | null>(null);
   // Visitors see up to 6 months of history; 1 and 3 years need a free account.
   const range = signedOut ? Math.min(rangePick, 130) : rangePick;
   const pickRange = (n: number) => { if (signedOut && n > 130) { setRangeLocked(true); return; } setRangeLocked(false); setRange(n); };
@@ -129,6 +131,18 @@ export default function AssetScreen() {
           <Txt size="lg" weight="700" color={changeColor(th, quote?.change_pct)}>{fmtPct(quote?.change_pct, lang)}</Txt>
         </Row>
         <ProvenanceBadge status={status} source={quote?.source ?? '—'} />
+        <Row gap={space.sm} style={{ marginTop: 4, flexWrap: 'wrap' }}>
+          {!desktop ? <Pressable accessibilityRole="button" onPress={() => (signedOut ? router.push('/auth') : toggle.mutate())}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: th.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+            <Txt size="sm" color={th.accent}>{watched ? '★' : '☆'}</Txt>
+            <Txt size="sm" weight="700">{watched ? t.watchlist.remove : (signedOut ? (lang === 'fr' ? 'Suivre (compte gratuit)' : 'Follow (free account)') : t.watchlist.add)}</Txt>
+          </Pressable> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={lang === 'fr' ? 'Partager cette action' : 'Share this stock'} onPress={async () => setShared(await shareAsset(s.asset.ticker, s.asset.name, s.asset.id, lang))}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: th.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+            <Txt size="sm">↗</Txt>
+            <Txt size="sm" weight="700">{shared === 'copied' ? (lang === 'fr' ? 'Lien copié ✓' : 'Link copied ✓') : (lang === 'fr' ? 'Partager' : 'Share')}</Txt>
+          </Pressable>
+        </Row>
         {plan !== 'premium' ? (
           <Pressable accessibilityRole="link" onPress={() => router.push('/premium')}>
             <Txt size="xs" color={th.accent}>✦ {lang === 'fr' ? 'Cours en séance (différé) avec Premium' : 'Intraday (delayed) prices with Premium'} ›</Txt>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
 import { PRICING } from '@chart-boursafrikia/core';
 import { Button, Card, Pill, Row, Screen, Txt } from '../components/ui';
+import { useIsDesktop } from '../components/Chrome';
 import { useT } from '../i18n';
 import { api } from '../lib/api';
 import { buy, getPackages, mobileMoneyAvailable, restore, stripeCheckout, supportsInAppPurchases, supportsStripe, trialAvailable, verifyWebPayment, webCheckout, type PurchasesPackage } from '../lib/purchases';
@@ -18,6 +19,30 @@ const PAYMENT_LOGOS = [
   { name: 'Carte Bancaire CB', src: require('../../assets/payments/cb.png') },
   { name: 'PayPal', src: require('../../assets/payments/paypal.png') },
   { name: 'Apple Pay', src: require('../../assets/payments/apple-pay.png') },
+];
+
+// [icon, title fr, title en, line fr, line en]
+const FEATURES: [string, string, string, string, string][] = [
+  ['⏱', 'Cours en séance', 'Intraday prices', 'Cours différés pendant la séance, pas seulement à la clôture.', 'Delayed prices during the session, not only at close.'],
+  ['✦', 'IA illimitée', 'Unlimited AI', 'Analyses de titres et assistant IA sans limite quotidienne.', 'Stock analyses and AI assistant with no daily cap.'],
+  ['📷', 'Lecture de graphiques', 'Chart reading', 'Envoyez une capture : tendance, figures, niveaux, scénarios.', 'Send a screenshot: trend, patterns, levels, scenarios.'],
+  ['🔮', 'Prévisions', 'Forecasts', 'Probabilités de hausse à 1, 3, 6 et 12 mois, classement.', 'Probability of rise at 1, 3, 6 and 12 months, ranking.'],
+  ['🎯', 'Consensus complet', 'Full consensus', 'Analystes, objectifs de cours, scénarios et invalidation.', 'Analysts, price targets, scenarios and invalidation.'],
+  ['⌕', 'Screener avancé', 'Advanced screener', 'Filtres techniques et fondamentaux sur 1 100 actions.', 'Technical and fundamental filters on 1,100 stocks.'],
+  ['🔔', 'Alertes illimitées', 'Unlimited alerts', 'Prix, variations, supports et résistances, par e-mail.', 'Price, moves, supports and resistances, by e-mail.'],
+  ['📄', 'Rapports PDF', 'PDF reports', 'Synthèses imprimables et accès anticipé aux IPO.', 'Printable summaries and early IPO analyses.'],
+];
+// [feature fr, feature en, free, premium]
+const COMPARE: [string, string, string, string][] = [
+  ['Cours', 'Prices', 'Clôture', 'Séance'],
+  ['Analyses IA par jour', 'AI analyses a day', '3', '∞'],
+  ['Messages assistant IA par jour', 'AI assistant messages a day', '5', '200'],
+  ['Alertes', 'Alerts', '3', '∞'],
+  ['Titres suivis', 'Watched stocks', '20', '200'],
+  ['Lecture de graphiques', 'Chart reading', '—', '✓'],
+  ['Prévisions et classement', 'Forecasts and ranking', '—', '✓'],
+  ['Consensus et scénarios complets', 'Full consensus and scenarios', 'Résumé', '✓'],
+  ['Screener avancé', 'Advanced screener', '—', '✓'],
 ];
 
 const OPERATOR_COLORS: [RegExp, string, string][] = [
@@ -39,6 +64,8 @@ export default function Premium() {
   const { t, lang } = useT();
   const { setPlan } = useSettings();
   const sub = useSubscription();
+  const desktop = useIsDesktop();
+  const fr = lang === 'fr';
   const [period, setPeriod] = useState<'monthly' | 'yearly'>('yearly');
   const [currency, setCurrency] = useState<keyof typeof PRICING>('XOF');
   const [busy, setBusy] = useState(false);
@@ -156,29 +183,53 @@ export default function Premium() {
           )}
         </View>
       ) : null}
-      <View style={{ alignItems: 'center', gap: 4 }}>
-        <Txt size="xxl" weight="800" color={th.accent}>✦ {t.premium.title}</Txt>
-        <Txt muted>{t.premium.subtitle}</Txt>
+      {/* Hero */}
+      <View style={{ alignItems: 'center', gap: 6, paddingTop: space.sm }}>
+        <View style={{ borderWidth: 1, borderColor: th.gold, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
+          <Txt size="xs" weight="800" color={th.gold}>✦ CHART-BOURSAFRIKIA PREMIUM</Txt>
+        </View>
+        <Txt size={desktop ? 'xxl' : 'xl'} weight="800" style={{ textAlign: 'center' }}>{fr ? 'Investissez avec une longueur d’avance' : 'Invest one step ahead'}</Txt>
+        <Txt muted style={{ textAlign: 'center', maxWidth: 560 }}>{fr ? 'Cours en séance, IA illimitée, prévisions et consensus complet sur 11 bourses africaines.' : 'Intraday prices, unlimited AI, forecasts and full consensus across 11 African exchanges.'}</Txt>
       </View>
-      <Card>
-        {t.premium.features.map((f) => <Row key={f}><Txt color={th.up}>✓</Txt><Txt size="sm">{f}</Txt></Row>)}
-      </Card>
-      <Row style={{ justifyContent: 'center' }}>
-        <Pill label={t.premium.monthly} active={period === 'monthly'} onPress={() => setPeriod('monthly')} />
-        <Pill label={`${t.premium.yearly} · ${t.premium.save}`} active={period === 'yearly'} onPress={() => setPeriod('yearly')} />
-      </Row>
+
+      {/* Plans */}
+      <View style={{ flexDirection: 'row', gap: space.md, flexWrap: 'wrap' }}>
+        {(['monthly', 'yearly'] as const).map((k) => {
+          const on = period === k;
+          const amount = k === 'yearly' ? p.yearly : p.monthly;
+          return (
+            <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setPeriod(k)}
+              style={({ pressed }) => ({ flexGrow: 1, flexBasis: 150, minWidth: 140, borderRadius: 16, borderWidth: on ? 2 : 1, borderColor: on ? th.accent : th.border, backgroundColor: on ? th.tint : th.card, padding: space.lg, gap: 4, opacity: pressed ? 0.9 : 1 })}>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <Txt weight="800">{k === 'yearly' ? (fr ? 'Annuel' : 'Yearly') : (fr ? 'Mensuel' : 'Monthly')}</Txt>
+                <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: on ? th.accent : th.border, alignItems: 'center', justifyContent: 'center' }}>
+                  {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: th.accent }} /> : null}
+                </View>
+              </Row>
+              <Txt size="xl" weight="800">{k === period && storePrice ? storePrice : label(amount)}</Txt>
+              <Txt size="xs" muted>{k === 'yearly' ? (fr ? `par an · soit ${label(currency === 'EUR' || currency === 'USD' ? Math.round((p.yearly / 12) * 100) / 100 : Math.round(p.yearly / 12))} / mois` : `per year · ${label(currency === 'EUR' || currency === 'USD' ? Math.round((p.yearly / 12) * 100) / 100 : Math.round(p.yearly / 12))} / month`) : (fr ? 'par mois · sans engagement' : 'per month · no commitment')}</Txt>
+              {k === 'yearly' ? (
+                <View style={{ alignSelf: 'flex-start', marginTop: 4, backgroundColor: th.gold, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+                  <Txt size="xs" weight="800" color={th.goldText}>{fr ? '2 mois offerts' : '2 months free'}</Txt>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
       {Platform.OS === 'web' ? (
-        <Row style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
-          {(Object.keys(PRICING) as (keyof typeof PRICING)[]).map((c) => <Pill key={c} label={c} active={currency === c} onPress={() => setCurrency(c)} />)}
+        <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>
+          <Txt size="xs" muted>{fr ? 'Devise :' : 'Currency:'}</Txt>
+          {(Object.keys(PRICING) as (keyof typeof PRICING)[]).map((c) => <Pill key={c} label={c === 'XOF' || c === 'XAF' ? `${c} · FCFA` : c} active={currency === c} onPress={() => setCurrency(c)} />)}
         </Row>
       ) : null}
-      <Card style={{ alignItems: 'center' }}>
-        <Txt size="xl" weight="800">{storePrice ?? label(period === 'yearly' ? p.yearly : p.monthly)}</Txt>
-        <Txt size="sm" muted>{period === 'yearly' ? (lang === 'fr' ? 'par an' : 'per year') : (lang === 'fr' ? 'par mois' : 'per month')}{Platform.OS !== 'web' || trialOk ? ` · ${t.premium.trial}` : ''}</Txt>
-      </Card>
       {Platform.OS === 'web' ? (
         <>
-          <Button label={trialOk ? (lang === 'fr' ? 'Essayer 7 jours puis s’abonner' : 'Try 7 days, then subscribe') : (lang === 'fr' ? 'S’abonner' : 'Subscribe')} loading={busy} onPress={subscribe} />
+          <Pressable accessibilityRole="button" accessibilityLabel={trialOk ? (fr ? 'Essayer 7 jours puis s’abonner' : 'Try 7 days, then subscribe') : (fr ? 'S’abonner' : 'Subscribe')} disabled={busy} onPress={subscribe}
+            style={({ pressed }) => ({ height: 54, borderRadius: 14, backgroundColor: th.gold, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
+            <Txt size="lg" weight="800" color={th.goldText}>{busy ? '…' : trialOk ? (fr ? 'Essayer 7 jours gratuitement' : 'Try 7 days free') : (fr ? `S’abonner · ${label(period === 'yearly' ? p.yearly : p.monthly)}` : `Subscribe · ${label(period === 'yearly' ? p.yearly : p.monthly)}`)}</Txt>
+            {trialOk ? <Txt size="xs" color={th.goldText}>{fr ? `puis ${label(period === 'yearly' ? p.yearly : p.monthly)} ${period === 'yearly' ? 'par an' : 'par mois'} · résiliable en 1 clic` : `then ${label(period === 'yearly' ? p.yearly : p.monthly)} per ${period === 'yearly' ? 'year' : 'month'} · cancel in 1 click`}</Txt> : null}
+          </Pressable>
           <Row style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
             {PAYMENT_LOGOS.map((l) => <Image key={l.name} source={l.src} accessibilityLabel={l.name} style={{ width: 57, height: 36 }} resizeMode="contain" />)}
           </Row>
@@ -199,8 +250,49 @@ export default function Premium() {
           ) : <Txt size="xs" muted style={{ textAlign: 'center' }}>{mmListed ? (lang === 'fr' ? `Mobile Money disponible en ${mmCurrencies}.` : `Mobile Money is available in ${mmCurrencies}.`) : (lang === 'fr' ? 'Mobile Money disponible en FCFA (XOF, XAF) et en naira (NGN).' : 'Mobile Money is available in FCFA (XOF, XAF) and naira (NGN).')}</Txt>}
         </>
       ) : <Button label={t.premium.cta} loading={busy} onPress={subscribe} />}
-      {supportsInAppPurchases ? <Button label={t.premium.restore} variant="ghost" onPress={async () => { if (await restore()) { setPlan('premium'); router.back(); } }} /> : null}
       {msg ? <Txt size="sm" color={th.warn} style={{ textAlign: 'center' }}>{msg}</Txt> : null}
+
+      {/* What Premium unlocks */}
+      <Txt size="lg" weight="800" style={{ marginTop: space.md }}>{fr ? 'Ce que vous débloquez' : 'What you unlock'}</Txt>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {FEATURES.map(([icon, frT, enT, frD, enD]) => (
+          <View key={frT} style={{ flexGrow: 1, flexBasis: desktop ? '23%' : '46%', minWidth: 150, backgroundColor: th.card, borderRadius: 14, borderWidth: 1, borderColor: th.border, padding: space.md, gap: 4 }}>
+            <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: th.tint, borderWidth: 1, borderColor: th.border, alignItems: 'center', justifyContent: 'center' }}><Txt size="lg">{icon}</Txt></View>
+            <Txt size="sm" weight="800">{fr ? frT : enT}</Txt>
+            <Txt size="xs" muted>{fr ? frD : enD}</Txt>
+          </View>
+        ))}
+      </View>
+
+      {/* Free vs Premium */}
+      <Txt size="lg" weight="800" style={{ marginTop: space.md }}>{fr ? 'Gratuit ou Premium' : 'Free or Premium'}</Txt>
+      <View style={{ backgroundColor: th.card, borderRadius: 14, borderWidth: 1, borderColor: th.border, overflow: 'hidden' }}>
+        <View style={{ flexDirection: 'row', backgroundColor: th.cardAlt, paddingVertical: 8, paddingHorizontal: space.md }}>
+          <Txt size="xs" weight="800" muted style={{ flex: 2 }}>{fr ? 'FONCTIONNALITÉ' : 'FEATURE'}</Txt>
+          <Txt size="xs" weight="800" muted style={{ flex: 1, textAlign: 'center' }}>{fr ? 'GRATUIT' : 'FREE'}</Txt>
+          <Txt size="xs" weight="800" color={th.gold} style={{ flex: 1, textAlign: 'center' }}>PREMIUM</Txt>
+        </View>
+        {COMPARE.map(([frL, enL, free, prem], i) => (
+          <View key={frL} style={{ flexDirection: 'row', paddingVertical: 9, paddingHorizontal: space.md, borderTopWidth: i ? 1 : 0, borderTopColor: th.grid, alignItems: 'center' }}>
+            <Txt size="sm" style={{ flex: 2 }}>{fr ? frL : enL}</Txt>
+            <Txt size="sm" muted style={{ flex: 1, textAlign: 'center' }}>{free}</Txt>
+            <Txt size="sm" weight="800" color={th.up} style={{ flex: 1, textAlign: 'center' }}>{prem}</Txt>
+          </View>
+        ))}
+      </View>
+
+      {/* Reassurance */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
+        {(fr ? [['🎁', 'Essai 7 jours', 'Aucun prélèvement avant la fin de l’essai'], ['🔓', 'Sans engagement', 'Résiliation en 1 clic depuis « Mon abonnement »'], ['🔒', 'Paiement sécurisé', 'Carte, PayPal, Apple Pay, Google Pay via Stripe']]
+          : [['🎁', '7-day trial', 'No charge before the trial ends'], ['🔓', 'No commitment', 'Cancel in 1 click from « My subscription »'], ['🔒', 'Secure payment', 'Card, PayPal, Apple Pay, Google Pay via Stripe']]).map(([i, h, d]) => (
+          <View key={h} style={{ flexGrow: 1, flexBasis: desktop ? '30%' : '100%', flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: th.tint, borderRadius: 12, padding: space.md }}>
+            <Txt size="lg">{i}</Txt>
+            <View style={{ flex: 1 }}><Txt size="sm" weight="800">{h}</Txt><Txt size="xs" muted>{d}</Txt></View>
+          </View>
+        ))}
+      </View>
+      <Pressable onPress={() => router.push('/aide')}><Txt size="sm" color={th.accent} style={{ textAlign: 'center', marginTop: space.sm }}>{fr ? 'Questions fréquentes sur l’abonnement →' : 'Subscription FAQ →'}</Txt></Pressable>
+      {supportsInAppPurchases ? <Button label={t.premium.restore} variant="ghost" onPress={async () => { if (await restore()) { setPlan('premium'); router.back(); } }} /> : null}
       <Txt size="xs" muted style={{ marginTop: space.md }}>{Platform.OS === 'web' ? (lang === 'fr' ? 'Carte bancaire / PayPal : abonnement renouvelé automatiquement à la fin de chaque période, résiliable à tout moment depuis « Gérer mon abonnement et mes factures » (menu Plus). ' + (mmOn ? 'Mobile Money : accès Premium pour la durée payée, sans renouvellement automatique.' : '') : 'Card / PayPal: auto-renewing subscription, cancel anytime from “Manage my subscription and invoices” (More menu).' + (mmOn ? ' Mobile Money: Premium for the period paid, no auto-renewal.' : '')) : t.premium.legal}</Txt>
       <Row style={{ justifyContent: 'center' }}>
         <Txt size="xs" color={th.info} onPress={() => router.push('/legal/terms')}>{t.more.terms}</Txt>

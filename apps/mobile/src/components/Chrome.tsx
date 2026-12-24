@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, usePathname } from 'expo-router';
 import { BasketIcon } from './Basket';
-import { AccountMenu, PremiumAction, RefreshButton } from './HeaderActions';
+import { AccountMenu, PremiumAction, RefreshButton, SearchButton, SignUpAction } from './HeaderActions';
 import type { ReactNode } from 'react';
 import { Image, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { APP_NAME, ACTIVE_MARKETS, MARKET_LABEL } from '@chart-boursafrikia/core';
@@ -75,19 +75,19 @@ export function TopNav() {
   const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
   return (
     <View accessibilityRole="header" style={{ backgroundColor: th.card, borderBottomWidth: 1, borderBottomColor: th.border }}>
-      <View style={{ maxWidth: CONTENT_MAX, width: '100%', alignSelf: 'center', paddingHorizontal: space.xl, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
+      <View style={{ maxWidth: CONTENT_MAX, width: '100%', alignSelf: 'center', paddingHorizontal: space.xl, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <Pressable accessibilityRole="link" accessibilityLabel={lang === 'fr' ? 'Retour à l’accueil' : 'Back to home'} onPress={() => router.navigate('/')} style={{ gap: 2, cursor: 'pointer' } as never}>
-          <Logo />
-          <Text style={{ color: th.textMuted, fontSize: font.xs, fontWeight: '600', marginLeft: 48 }}>{c.tagline}</Text>
+          <Logo size={width >= 1400 ? 22 : 18} />
+          {width >= 1400 ? <Text style={{ color: th.textMuted, fontSize: font.xs, fontWeight: '600', marginLeft: 48 }}>{c.tagline}</Text> : null}
         </Pressable>
-        <View style={{ flexDirection: 'row', gap: 4, flex: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', gap: 2, flex: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
           {items.map(([href, label, icon]) => {
             const active = isActive(href);
             const ai = href === '/assistant';
             return (
               <Pressable key={href} accessibilityRole="link" accessibilityState={{ selected: active }} onPress={() => router.navigate(href as never)}
                 style={(state) => ({
-                  flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill,
+                  flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: width >= 1400 ? 14 : 9, paddingVertical: 9, borderRadius: radius.pill,
                   backgroundColor: active ? th.accent : (state as { hovered?: boolean }).hovered ? th.cardAlt : 'transparent',
                   borderWidth: ai && !active ? 1 : 0, borderColor: th.accent,
                 })}>
@@ -98,7 +98,9 @@ export function TopNav() {
           })}
         </View>
         <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
-          <PremiumAction pill={width >= 1400} />
+          <SearchButton />
+          <SignUpAction compact={width < 1400} />
+          <PremiumAction pill={width >= 1400} compact={width < 1100} />
           <BasketIcon size={18} />
           <AlertBell size={18} />
           <RefreshButton />
@@ -133,9 +135,9 @@ export function BrandStrip() {
   const th = useTheme();
   const { lang } = useT();
   const { width } = useWindowDimensions();
-  const showName = width >= 400;
+  const showName = width >= 520;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 }}>
       <Pressable accessibilityRole="link" accessibilityLabel={lang === 'fr' ? 'Retour à l’accueil' : 'Back to home'} onPress={() => router.navigate('/')}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0, cursor: 'pointer' } as never}>
         <Image source={require('../../assets/logo-mark.png')} accessibilityIgnoresInvertColors style={{ width: 30, height: 30, borderRadius: 7 }} />
@@ -144,7 +146,9 @@ export function BrandStrip() {
       <View style={{ flex: 1 }} />
       <BasketIcon size={16} />
       <AlertBell size={16} />
+      <SignUpAction compact />
       <PremiumAction compact />
+      <SearchButton />
       <RefreshButton />
       <AccountMenu />
     </View>

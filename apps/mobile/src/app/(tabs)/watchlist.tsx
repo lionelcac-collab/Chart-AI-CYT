@@ -255,6 +255,7 @@ export default function Watchlist() {
         {tray.length ? <Button label={fr ? `Lire ${tray.length > 1 ? `les ${tray.length} images` : 'l’image'} avec l’IA` : `Read ${tray.length} image(s) with AI`} icon="✦" loading={reading} onPress={importFromImages} /> : null}
         {reading ? <Txt size="sm" muted>✦ {fr ? 'L’IA lit vos images… (5 à 20 secondes)' : 'The AI is reading your images… (5 to 20 seconds)'}</Txt> : null}
         {msg ? <Txt size="sm" color={msg.startsWith('✓') ? th.up : th.warn}>{msg}</Txt> : null}
+        {msg && /Premium/.test(msg) ? <UpgradePrompt compact reason={fr ? 'Premium : lectures de captures illimitées.' : 'Premium: unlimited screenshot readings.'} /> : null}
       </Card>
 
       {found && found.matched.length ? (

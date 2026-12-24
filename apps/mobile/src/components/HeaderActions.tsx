@@ -1,9 +1,11 @@
 // Top-bar actions shown on every page (desktop top nav and phone header):
 // Premium / « Mon abonnement », « Actualiser », and the account menu (👤).
-import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { MARKET_LABEL } from '@chart-boursafrikia/core';
+import { api } from '../lib/api';
 import { useT } from '../i18n';
 import { fmtShortDate, openManageSubscription, useSubscription } from '../lib/subscription';
 import { supabase } from '../lib/supabase';
@@ -11,6 +13,62 @@ import { useSettings } from '../settings';
 import { radius, space, useTheme } from '../theme';
 
 const H = 36;
+
+/** Visitors: « Créer un compte » next to Premium (accent, filled). */
+export function SignUpAction({ compact }: { compact?: boolean }) {
+  const th = useTheme();
+  const { lang } = useT();
+  const s = useSubscription();
+  if (s.user) return null;
+  const fr = lang === 'fr';
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={fr ? 'Créer un compte' : 'Create an account'} onPress={() => router.push('/auth')}
+      style={({ pressed }) => ({ height: H, justifyContent: 'center', paddingHorizontal: compact ? 10 : 14, borderRadius: radius.md, backgroundColor: th.accent, opacity: pressed ? 0.85 : 1 })}>
+      <Text numberOfLines={1} style={{ color: th.accentText, fontWeight: '800', fontSize: 14 }}>{compact ? (fr ? 'S’inscrire' : 'Sign up') : (fr ? 'Créer un compte' : 'Create account')}</Text>
+    </Pressable>
+  );
+}
+
+/** 🔍 Quick search of a stock, from any page. */
+export function SearchButton() {
+  const th = useTheme();
+  const { lang } = useT();
+  const fr = lang === 'fr';
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const term = q.trim();
+  const res = useQuery({ queryKey: ['quick-search', term], queryFn: () => api.search(term), enabled: open && term.length >= 2, staleTime: 5 * 60_000 });
+  const go = (id: string) => { setOpen(false); setQ(''); router.push({ pathname: '/asset/[id]', params: { id } }); };
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={fr ? 'Rechercher une action' : 'Search a stock'} onPress={() => setOpen(true)} hitSlop={4}
+        style={({ pressed }) => ({ width: H, height: H, borderRadius: H / 2, borderWidth: 1, borderColor: th.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+        <Text style={{ fontSize: 15 }}>🔍</Text>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable accessibilityLabel={fr ? 'Fermer la recherche' : 'Close search'} onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', paddingTop: 60, paddingHorizontal: 12 }}>
+          <Pressable onPress={() => {}} style={{ width: '100%', maxWidth: 560, maxHeight: '80%', backgroundColor: th.card, borderRadius: radius.lg, borderWidth: 1, borderColor: th.border, padding: space.md, gap: space.sm }}>
+            <TextInput autoFocus value={q} onChangeText={setQ} placeholder={fr ? 'Nom ou code : Sonatel, SNTS, Dangote…' : 'Name or ticker: Sonatel, SNTS, Dangote…'} placeholderTextColor={th.textMuted}
+              accessibilityLabel={fr ? 'Rechercher une action' : 'Search a stock'} onSubmitEditing={() => { const f = res.data?.[0]; if (f) go(f.id); }}
+              style={{ backgroundColor: th.bg, color: th.text, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: th.border, fontSize: 16 }} />
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 420 }}>
+              {term.length < 2 ? <Text style={{ color: th.textMuted, fontSize: 13, padding: 6 }}>{fr ? '11 bourses africaines, environ 1 100 actions.' : '11 African exchanges, about 1,100 stocks.'}</Text>
+                : res.isLoading ? <Text style={{ color: th.textMuted, fontSize: 13, padding: 6 }}>{fr ? 'Recherche…' : 'Searching…'}</Text>
+                : !(res.data ?? []).length ? <Text style={{ color: th.textMuted, fontSize: 13, padding: 6 }}>{fr ? 'Aucun résultat.' : 'No result.'}</Text>
+                : (res.data ?? []).slice(0, 30).map((a) => (
+                  <Pressable key={a.id} accessibilityRole="link" onPress={() => go(a.id)} style={(st) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 6, borderRadius: radius.sm, backgroundColor: (st as { hovered?: boolean }).hovered ? th.cardAlt : 'transparent' })}>
+                    <Text style={{ color: th.text, fontWeight: '800', fontSize: 14, minWidth: 64 }}>{a.ticker}</Text>
+                    <Text numberOfLines={1} style={{ color: th.text, fontSize: 14, flex: 1 }}>{a.name}</Text>
+                    <Text style={{ color: th.textMuted, fontSize: 12 }}>{MARKET_LABEL[a.market]?.short ?? a.market}</Text>
+                  </Pressable>
+                ))}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
 
 /** Gold « Passer Premium » (free) — or « Premium ✓ » + outline « Mon abonnement » (subscriber). */
 export function PremiumAction({ compact, pill = true }: { compact?: boolean; pill?: boolean }) {
@@ -158,11 +216,14 @@ export function AccountMenu() {
     [`🧭 ${fr ? 'Mon profil investisseur' : 'My investor profile'}`, () => router.push('/profil')],
     ...(s.isAdmin ? [[`⚙ ${fr ? 'Administration' : 'Administration'}`, () => router.push('/admin')] as [string, () => void]] : []),
     [`≡ ${fr ? 'Compte et réglages' : 'Account & settings'}`, () => router.push('/more')],
+    [`? ${fr ? 'Aide et contact' : 'Help & contact'}`, () => router.push('/aide')],
     [fr ? 'Se déconnecter' : 'Sign out', async () => { await supabase?.auth.signOut(); setPlan('free'); qc.invalidateQueries(); }],
   ] : [
-    [fr ? 'Se connecter / créer un compte' : 'Sign in / create an account', () => router.push('/auth')],
+    [`✚ ${fr ? 'Créer un compte gratuit' : 'Create a free account'}`, () => router.push('/auth')],
+    [`→ ${fr ? 'Se connecter' : 'Sign in'}`, () => router.push({ pathname: '/auth', params: { mode: 'signin' } })],
     [`✦ ${fr ? 'Offres Premium' : 'Premium offers'}`, () => router.push('/premium')],
     [`≡ ${fr ? 'Réglages' : 'Settings'}`, () => router.push('/more')],
+    [`? ${fr ? 'Aide et contact' : 'Help & contact'}`, () => router.push('/aide')],
   ];
   return (
     <>

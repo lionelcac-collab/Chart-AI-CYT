@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
+import { UpgradePrompt } from './UpgradePrompt';
 import { formatMoney, type CurrencyCode } from '@chart-boursafrikia/core';
 import { useT } from '../i18n';
 import { api, type PortfolioLine } from '../lib/api';
@@ -178,7 +179,7 @@ export function PositionEditor({ assetId, currency, quantity, cost, lastPrice, o
   );
 }
 
-type Msg = { role: 'user' | 'assistant'; content: string; auth?: boolean };
+type Msg = { role: 'user' | 'assistant'; content: string; auth?: boolean; upgrade?: boolean };
 
 /** Ask the AI about the user's real portfolio (the assistant reads it with get_my_portfolio). */
 export function PortfolioAsk({ hasQuantities }: { hasQuantities: boolean }) {
@@ -207,7 +208,7 @@ export function PortfolioAsk({ hasQuantities }: { hasQuantities: boolean }) {
       const txt = code === 'AUTH_REQUIRED' ? (fr ? 'Connectez-vous pour interroger l’IA sur votre portefeuille.' : 'Sign in to ask the AI about your portfolio.')
         : code === 'QUOTA_EXCEEDED' ? (fr ? 'Limite quotidienne de questions atteinte. Passez à Premium pour continuer.' : 'Daily question limit reached.')
         : t.common.error;
-      setMsgs([...next, { role: 'assistant', content: `⚠ ${txt}`, auth: code === 'AUTH_REQUIRED' }]);
+      setMsgs([...next, { role: 'assistant', content: `⚠ ${txt}`, auth: code === 'AUTH_REQUIRED', upgrade: code === 'QUOTA_EXCEEDED' }]);
     } finally { setBusy(false); }
   }
 
@@ -231,7 +232,8 @@ export function PortfolioAsk({ hasQuantities }: { hasQuantities: boolean }) {
       {msgs.map((m, i) => (
         <View key={i} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'stretch', maxWidth: m.role === 'user' ? '88%' : '100%', backgroundColor: m.role === 'user' ? th.accent : th.cardAlt, borderRadius: radius.lg, padding: space.md }}>
           {m.role === 'user' ? <Txt size="sm" color={th.accentText}>{m.content}</Txt> : <Rich text={m.content} color={th.text} />}
-          {m.auth ? <View style={{ marginTop: space.sm }}><Button label={fr ? 'Se connecter' : 'Sign in'} onPress={() => router.push('/auth')} /></View> : null}
+          {m.auth ? <View style={{ marginTop: space.sm }}><Button label={fr ? 'Créer un compte gratuit / se connecter' : 'Create a free account / sign in'} onPress={() => router.push('/auth')} /></View> : null}
+          {m.upgrade ? <View style={{ marginTop: space.sm }}><UpgradePrompt compact reason={fr ? 'Premium : questions illimitées sur votre portefeuille.' : 'Premium: unlimited portfolio questions.'} /></View> : null}
         </View>
       ))}
       {busy ? <Txt size="sm" muted>✦ {fr ? 'L’IA analyse votre portefeuille… (15 à 40 secondes)' : 'The AI is analysing your portfolio… (15 to 40 seconds)'}</Txt> : null}
