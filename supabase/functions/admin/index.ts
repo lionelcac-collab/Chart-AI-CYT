@@ -192,9 +192,7 @@ Deno.serve(handler(async (req) => {
         supabase: { dbBytes: dbRow?.db_bytes ?? null, freePlanDbBytes: 500 * 1024 * 1024, topTables: dbRow?.top_tables ?? [] },
         payments: {
           revenuecat: { configured: !!(Deno.env.get('REVENUECAT_WEBHOOK_AUTH') || Deno.env.get('REVENUECAT_API_KEY')) },
-          cinetpay: { configured: !!(Deno.env.get('CINETPAY_APIKEY') || Deno.env.get('CINETPAY_API_KEY')) },
           pawapay: { configured: !!Deno.env.get('PAWAPAY_API_TOKEN'), live: !!Deno.env.get('PAWAPAY_API_TOKEN') && (Deno.env.get('PAWAPAY_MODE') ?? '').trim().toLowerCase() === 'production' },
-          moneroo: { configured: !!Deno.env.get('MONEROO_SECRET_KEY'), webhookSigned: !!Deno.env.get('MONEROO_WEBHOOK_SECRET'), live: !!Deno.env.get('MONEROO_SECRET_KEY') && !(Deno.env.get('MONEROO_SECRET_KEY') ?? '').includes('sandbox') },
           stripe: { configured: !!Deno.env.get('STRIPE_SECRET_KEY'), webhookSigned: !!Deno.env.get('STRIPE_WEBHOOK_SECRET'), live: (Deno.env.get('STRIPE_SECRET_KEY') ?? '').startsWith('sk_live_') },
         },
       });

@@ -170,11 +170,9 @@ function Services() {
       <Card title="Hébergement & paiements">
         <Row style={{ justifyContent: 'space-between' }}><Txt size="sm">Vercel (site web)</Txt><LinkBtn label="Utilisation" url="https://vercel.com/cyt-chart-ia/~/usage" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={d.payments.revenuecat.configured} warn /><Txt size="sm">RevenueCat (abonnements stores)</Txt></Row><LinkBtn label="Tableau de bord" url="https://app.revenuecat.com" /></Row>
-        <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={d.payments.cinetpay.configured} warn /><Txt size="sm">CinetPay (mobile money)</Txt></Row><LinkBtn label="Tableau de bord" url="https://app.cinetpay.com" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={!!d.payments.stripe?.configured && !!d.payments.stripe?.webhookSigned} warn /><Txt size="sm">Stripe (carte, PayPal, Apple Pay){d.payments.stripe?.live ? ' · live' : ''}</Txt></Row><LinkBtn label="Tableau de bord" url="https://dashboard.stripe.com/subscriptions" /></Row>
         <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={!!d.payments.pawapay?.live} warn /><Txt size="sm">pawaPay (Mobile Money){d.payments.pawapay?.live ? ' · live' : d.payments.pawapay?.configured ? ' · mode test' : ''}</Txt></Row><LinkBtn label="Tableau de bord" url="https://dashboard.pawapay.io" /></Row>
-        <Row style={{ justifyContent: 'space-between' }}><Row><Dot ok={!!d.payments.moneroo?.live} warn /><Txt size="sm">Moneroo (mobile money){d.payments.moneroo?.configured && !d.payments.moneroo?.live ? ' · clé de test' : ''}</Txt></Row><LinkBtn label="Tableau de bord" url="https://app.moneroo.io" /></Row>
-        <Txt size="xs" muted>Vercel, RevenueCat et CinetPay ne sont pas interrogés automatiquement : leurs soldes et revenus se consultent sur leurs tableaux de bord.</Txt>
+        <Txt size="xs" muted>Vercel, RevenueCat et pawaPay ne sont pas interrogés automatiquement : leurs soldes et revenus se consultent sur leurs tableaux de bord.</Txt>
       </Card>
     </>
   );

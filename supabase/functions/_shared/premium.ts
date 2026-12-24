@@ -1,7 +1,7 @@
 // Single premium status across platforms.
 // Source of truth = `profiles.plan/premium_until`, fed by:
 //   - RevenueCat webhooks (App Store / Google Play in-app purchases)
-//   - CinetPay / NotchPay / Flutterwave webhooks (web: mobile money + card)
+//   - pawaPay (web: Mobile Money) and Stripe (web: card, PayPal)
 // Web purchases are mirrored into RevenueCat as a promotional entitlement so the
 // mobile SDK sees the same status offline.
 import { admin, audit } from './runtime.ts';

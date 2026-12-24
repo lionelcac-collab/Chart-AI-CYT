@@ -1,4 +1,4 @@
-// Web: no store billing. Checkout via mobile money / card (pawaPay, or Moneroo / CinetPay) through the `payment-init` edge function.
+// Web: no store billing. Checkout via mobile money / card (pawaPay) through the `payment-init` edge function.
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from './supabase';
 
